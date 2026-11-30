@@ -128,7 +128,7 @@ export const ProgressStats = () => {
             onClick={() => openItem(next)}
             style={{ minHeight: '50px', fontSize: '16px', padding: '12px 22px', '--d': '600ms' }}
           >
-            <span>{next.status === 'draft' ? 'ทำต่อ' : 'เริ่มส่ง'}: {shortName(next)}</span>
+            <span>ลงทะเบียนแข่งขัน</span>
             <ArrowRight size={18} weight="bold" />
           </button>
         ) : (

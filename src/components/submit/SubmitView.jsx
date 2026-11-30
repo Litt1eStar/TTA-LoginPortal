@@ -218,7 +218,7 @@ export const SubmitView = () => {
           </div>
 
           {entryId && (
-            <div className="submit-head-meta" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '8px' }}>
+            <div className="submit-head-meta" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '8px' }}>
               {isLocked ? (
                 <span className="badge" style={{ fontSize: '15px', padding: '8px 16px', background: 'var(--blue-bg)', color: 'var(--blue-text)' }}>
                   <LockSimple size={16} weight="bold" />
