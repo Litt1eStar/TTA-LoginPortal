@@ -1,12 +1,12 @@
-# Audit Logger & Dev Role Implementation Plan
+# Audit Logger, Dev Role & Multi-Layer Backup Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Record an evidence-grade SQLite audit log for every coordinator and admin action (including structured before/after diffs on draft saves) and expose a dedicated `/dev` web interface accessible exclusively to a new `dev` user role (`role = 2`).
+**Goal:** Record an evidence-grade SQLite audit log for every coordinator and admin action (including structured before/after diffs on draft saves), upgrade backups to run every 4 hours with automatic Google Drive off-site sync and one-click `.zip` download, and expose a dedicated `/dev` web interface accessible exclusively to a new `dev` user role (`role = 2`).
 
-**Architecture:** Migration `004_audit_logs.sql` adds the `audit_logs` table. `server/src/audit.js` provides `writeAuditLog`, `diffEntryData` (computes field, member, file, and video changes between before/after `Entry` objects), and query/CSV helpers. `server/src/users.js`, `auth.js`, and `scripts/seed.js` add the `dev` role (`role = 2`) and `app.requireDev`. Existing route plugins (`auth.js`, `submissions.js`, `files.js`, `video.js`, `admin.js`) record both successful and failed actions, and a new `server/src/dev.js` plugin + `src/components/dev/DevLogsView.jsx` powers the `/dev` log explorer while keeping logs completely hidden from `admin` and `coordinator`.
+**Architecture:** Migration `004_audit_logs.sql` adds the `audit_logs` table. `server/src/audit.js` provides `writeAuditLog`, `diffEntryData` (computes field, member, file, and video changes between before/after `Entry` objects), and query/CSV helpers. `server/src/users.js`, `auth.js`, and `scripts/seed.js` add the `dev` role (`role = 2`) and `app.requireDev`. `server/scripts/backup.js` and `server/src/drive.js` add Google Drive off-site backup sync (`TTA2027/_สำรองฐานข้อมูล`) and a 4-hour schedule. `server/src/dev.js` and `src/components/dev/DevLogsView.jsx` power the `/dev` log explorer and backup manager while keeping logs and backups completely hidden from `admin` and `coordinator`.
 
-**Tech Stack:** Node.js ≥ 22.13 (`node:sqlite`), Fastify 5, React 18, React Router 7, `@phosphor-icons/react`, Vitest.
+**Tech Stack:** Node.js ≥ 22.13 (`node:sqlite`), Fastify 5, `archiver@8.0.0`, React 18, React Router 7, `@phosphor-icons/react`, Vitest.
 
 **Spec:** `docs/superpowers/specs/2026-11-27-audit-logger-dev-role-design.md`
 
@@ -14,17 +14,18 @@
 
 - **Runtime & DB:** Built-in `node:sqlite` (`DatabaseSync`), no external ORM or logger dependencies. Timestamps in SQLite are epoch seconds (`nowSec()`); timestamps in API responses are ISO strings.
 - **Role separation:** `role = 0` is `'coordinator'`, `role = 1` is `'admin'`, `role = 2` is `'dev'`. `app.requireAdmin` allows ONLY `'admin'`. `app.requireDev` allows ONLY `'dev'`. Neither `admin` nor `coordinator` can call `/api/dev/*` or view `/dev`.
-- **Security & privacy:** Never store plaintext passwords, session cookies, or OAuth tokens in `audit_logs`. Sanitize CSV cells through `csvCell` from `server/src/csv.js`.
-- **No-op autosave suppression:** If `PUT /api/submissions/:key` receives sanitized data identical to the currently stored data (when `row.status === 1` and `diff.hasChanges === false`), still update `draft_at` / `version` as the API contract requires, or log only when `diff.hasChanges || row.status === 0`. (Specifically: if `row.status === 0` or `diff.hasChanges === true`, write a `submission.save_draft` log; if `row.status === 1` and `!diff.hasChanges`, skip inserting a duplicate log row.)
-- **Never commit `dist/`:** If `npm run build` is run for verification, clean `dist/` afterwards if untracked/modified.
+- **Security & privacy:** Never store plaintext passwords, session cookies, or OAuth tokens in `audit_logs` or inside exported backup zips (note: `settings` table in `portal.db` stores `google.refresh_token` encrypted with `TOKEN_KEY`, which stays encrypted on disk; `GET /api/dev/backup.zip` is restricted to `requireDev`). Sanitize CSV cells through `csvCell` from `server/src/csv.js`.
+- **No-op autosave suppression:** When `PUT /api/submissions/:key` runs on an already-draft entry (`prevStatus === 1`) and `diffEntryData(beforeEntry, afterEntry).hasChanges === false`, skip inserting a duplicate `submission.save_draft` row in `audit_logs`.
+- **Resilient backups:** If Google Drive is disconnected or returns an error during `runBackup`, local SQLite and `uploads/` backups must still succeed and return `{ dest, copied, pruned, drive: { uploaded: false, error: '...' } }` without throwing.
+- **Never commit `dist/`:** If `npm run build` is run for verification, clean `dist/` afterwards if modified.
 
 ## Review Focus
 
-1. **Admin trying to access `/api/dev/logs` or `/dev`:** Must receive `403 forbidden` on the API and be redirected to `/admin` on the frontend.
-2. **Failed coordinator actions (`version_conflict`, `locked`, `incomplete`, `deadline_passed`, `bad_credentials`):** Must still be written to `audit_logs` with `status: 'error'` and `error_code` even though the route throws an `httpError` (so the transaction rolling back the submission write does NOT roll back the error audit log).
-3. **Member photo/field edits during autosave:** `diffEntryData(before, after)` must clearly identify which member was added, removed, or edited (by member `id` and `fullName`) and which fields on that member changed, rather than dumping an unreadable blob.
-4. **Seed script backward compatibility:** `parseAccounts(md)` must still pass when a markdown file only has `## Coordinators` and `## Admins` without a `## Devs` section.
-5. **CSV injection in `/api/dev/logs.csv`:** Any user-supplied string (`attemptedUsername`, `summary`, `userAgent`) starting with `=`, `+`, `-`, `@` must be escaped via `csvCell`.
+1. **Admin trying to access `/api/dev/*` or `/dev`:** Must receive `403 forbidden` on `/api/dev/logs`, `/api/dev/backups`, `/api/dev/backup.zip`, and be redirected to `/admin` on the frontend.
+2. **Failed coordinator actions (`version_conflict`, `locked`, `incomplete`, `deadline_passed`, `bad_credentials`):** Must still be written to `audit_logs` with `status: 'error'` and `error_code` even though the route throws an `httpError`.
+3. **Member photo/field edits during autosave:** `diffEntryData(before, after)` must clearly identify which member was added, removed, or edited (by member `id` and `fullName`) and which fields on that member changed.
+4. **Live backup `.zip` consistency (`GET /api/dev/backup.zip`):** Must use SQLite online backup (`sqlite.backup` or `VACUUM INTO` a temp file) rather than reading raw `portal.db` bytes while WAL writes may be in flight, and must clean up the temp `.db` file after the zip stream finishes.
+5. **Google Drive backup failure isolation:** A 503 / network error from Google Drive during `runBackup` must never break `install-on-server.ps1` pre-update backups or local scheduled backups.
 
 ---
 
@@ -36,19 +37,23 @@
 | `server/src/users.js` | Modify | Map `role === 2` to `'dev'` |
 | `server/scripts/seed.js` | Modify | Parse optional `## Devs` table and seed with `role = 2` |
 | `server/src/auth.js` | Modify | Add `app.requireDev`; log `auth.login`, `auth.login_failed`, `auth.logout` |
-| `server/src/audit.js` | Create | `diffEntryData(before, after)`, `writeAuditLog(db, event)`, `queryAuditLogs(db, filters)`, `getAuditLogById(db, id)`, `buildAuditLogsCsv(rows)` |
+| `server/src/audit.js` | Create | `diffEntryData(before, after)`, `summarizeDraftDiff`, `writeAuditLog(db, event)`, `queryAuditLogs(db, filters)`, `getAuditLogById(db, id)`, `buildAuditLogsCsv(rows)` |
 | `server/src/submissions.js` | Modify | Log `submission.save_draft`, `submission.save_failed`, `submission.submit`, `submission.submit_failed` |
 | `server/src/files.js` | Modify | Allow `dev` on `GET /api/files/:id`; log `file.upload`, `file.upload_failed`, `file.delete` |
 | `server/src/video.js` | Modify | Log `video.session`, `video.confirm`, `video.delete` |
 | `server/src/admin.js` | Modify | Log `admin.unlock`, `admin.export` |
-| `server/src/dev.js` | Create | Fastify plugin: `GET /api/dev/logs`, `GET /api/dev/logs/:id`, `GET /api/dev/logs.csv` |
-| `server/src/app.js` | Modify | Register `devPlugin` |
+| `server/src/drive.js` | Modify | Add `BACKUP_FOLDER_NAME = '_สำรองฐานข้อมูล'`, `BACKUP_FOLDER_KEY = 'drive.backup_folder'`, `ensureBackupFolder()`, `uploadBackupFile({ name, mime, bytes })` |
+| `server/scripts/backup.js` | Modify | Add optional `drive` sync to `runBackup`, `listBackupStatus({ backupDir, uploadDir, db, drive })`, `buildFullBackupZipPlan({ dbPath, uploadDir, tempDbPath })` |
+| `deploy/kmutt/install-on-server.ps1` | Modify | Schedule `TTA-Portal-Backup` every 4 hours (`-RepetitionInterval (New-TimeSpan -Hours 4)`) instead of once daily |
+| `server/src/dev.js` | Create | Fastify plugin: `GET /api/dev/logs`, `GET /api/dev/logs/:id`, `GET /api/dev/logs.csv`, `GET /api/dev/backups`, `POST /api/dev/backups/run`, `GET /api/dev/backup.zip` |
+| `server/src/app.js` | Modify | Register `devPlugin` with `{ db, config, drive }` |
 | `server/test/helpers.js` | Modify | Seed `dev1` (`pass-dev-1`, `role = 2`) in `makeTestApp` |
-| `server/test/audit.test.js` | Create | Unit & integration tests for migration, `diffEntryData`, action logging, and `/api/dev/*` |
+| `server/test/audit.test.js` | Create | Unit & integration tests for migration, `diffEntryData`, action logging, `/api/dev/logs*`, and `/api/dev/backup*` |
+| `server/test/backup.test.js` | Modify | Test Google Drive backup sync, failure resilience, and live `.zip` backup generation |
 | `src/context/PortalContext.jsx` | Modify | Expose `isDev: user?.role === 'dev'` |
 | `src/App.jsx` | Modify | Add `DevLayout` at `/dev` and update `homeFor(user)` & route guards for `'dev'` |
 | `src/components/layout/Navbar.jsx` | Modify | Show Dev nav item (`บันทึกการทำงานระบบ`) and user badge for `dev` users |
-| `src/components/dev/DevLogsView.jsx` | Create | Dev audit log explorer UI: stats strip, filters, table, detail modal with before/after diff, CSV export |
+| `src/components/dev/DevLogsView.jsx` | Create | Dev page: Backup & Disaster Recovery card + Audit Log explorer (stats strip, filters, table, CSV export) |
 | `src/components/dev/DevLogDetailModal.jsx` | Create | Modal displaying actor metadata, request info, structured diff of fields/members/files, and raw JSON |
 
 ---
@@ -106,7 +111,7 @@ Expected: FAIL (`role` is `'coordinator'` instead of `'dev'`; `parsed.devs` is `
 
 Create `server/migrations/004_audit_logs.sql` with the exact SQL from Section 3 of the spec.
 
-In `server/src/users.js`, update role mapping:
+In `server/src/users.js`:
 ```js
 const ROLE_NAMES = { 0: 'coordinator', 1: 'admin', 2: 'dev' };
 // inside getUserAuth:
@@ -151,11 +156,11 @@ git commit -m "feat(server): add audit_logs migration and dev user role"
 **Interfaces:**
 - Produces in `server/src/audit.js`:
   - `diffEntryData(beforeEntry, afterEntry) -> { hasChanges: boolean, fields: Array<{ field: string, before: string, after: string }>, membersAdded: Array<{ id: string, type: string, role: string, fullName: string, studentId: string }>, membersRemoved: Array<{ id: string, type: string, role: string, fullName: string, studentId: string }>, membersUpdated: Array<{ id: string, fullName: string, changes: Array<{ field: string, before: any, after: any }> }>, filesAdded: Array<{ fileId: number, name: string, size: number }>, filesRemoved: Array<{ fileId: number, name: string, size: number }>, videoChanged: { before: object | null, after: object | null } | null }`
-  - `summarizeDraftDiff(key, diff, previousStatus) -> string` (Thai human-readable summary, e.g. `"บันทึกฉบับร่าง theory.g0: แก้ไขชื่อผลงาน, เพิ่มสมาชิก 2 คน, แนบไฟล์ 1 ไฟล์"`)
-  - `writeAuditLog(db, { request, user, action, entryKey, targetId, universityId, universityCode, status, errorCode, summary, details }) -> number` (returns inserted log `id`; never throws if `request.user` is null — falls back to passed `user` or `{ username: 'anonymous', role: 'anonymous' }`)
+  - `summarizeDraftDiff(key, diff, previousStatus) -> string`
+  - `writeAuditLog(db, { request, user, action, entryKey, targetId, universityId, universityCode, status, errorCode, summary, details }) -> number`
   - `queryAuditLogs(db, filters) -> { logs: Array<AuditLogItem>, total: number, stats: { total: number, errors: number, submits: number, saves: number } }`
   - `getAuditLogById(db, id) -> AuditLogDetail | null`
-  - `buildAuditLogsCsv(rows) -> string` (UTF-8 with BOM, CRLF, using `csvCell`)
+  - `buildAuditLogsCsv(rows) -> string`
 
 - [ ] **Step 1: Write failing unit tests in `server/test/audit.test.js` for `diffEntryData`, `writeAuditLog`, `queryAuditLogs`, and `buildAuditLogsCsv`**
 
@@ -284,7 +289,6 @@ Implement `diffEntryData`, `summarizeDraftDiff`, `writeAuditLog`, `queryAuditLog
 - In `queryAuditLogs(db, filters = {})`:
   - Support filters: `universityId`, `action` (exact match or prefix like `'submission.'` when ending in `.`), `status` (`'ok' | 'error'`), `role` (`'coordinator' | 'admin' | 'dev'`), `entryKey`, `q` (case-insensitive substring match against `username`, `summary`, `entry_key`, `university_code`, `ip`, `error_code`), `from` (ISO date/time), `to` (ISO date/time), `limit` (default 100, max 500), `offset` (default 0).
   - Order by `created_at DESC, id DESC`.
-  - Note: `logs` rows returned by `queryAuditLogs` parse `details` JSON and convert `created_at` to ISO string `createdAt`.
 - In `buildAuditLogsCsv(rows)`:
   - Headers: `['ID', 'วันเวลา (เวลาไทย)', 'ผู้ใช้งาน', 'บทบาท', 'มหาวิทยาลัย', 'การกระทำ', 'รายการแข่งขัน', 'สถานะ', 'รหัสข้อผิดพลาด', 'IP Address', 'รายละเอียดสรุป']`
   - Format `createdAt` in `Asia/Bangkok` (`sv-SE` locale) and escape every cell with `csvCell` from `./csv.js`.
@@ -314,7 +318,7 @@ git commit -m "feat(server): add audit log service and submission diff engine"
 - Test: `server/test/audit.test.js`
 
 **Interfaces:**
-- Consumes: `writeAuditLog`, `diffEntryData`, `summarizeDraftDiff` from `server/src/audit.js`; `getEntryRow`, `rowToEntry` from `server/src/entries.js`.
+- Consumes: `writeAuditLog`, `diffEntryData`, `summarizeDraftDiff` from `server/src/audit.js`; `getEntryRow`, `rowToEntry`, `blankData` from `server/src/entries.js`.
 - Produces:
   - `app.requireDev` decorator on Fastify instance in `server/src/auth.js`
   - Automatic audit log creation across all write/auth/export routes
@@ -414,39 +418,18 @@ Expected: FAIL (`actions` is `[]`).
      }
      app.decorate('requireDev', requireDev);
      ```
-   - In `POST /api/login`:
-     - When user not found, password mismatch, or disabled: call `writeAuditLog(db, { request, user: { id: row?.id ?? null, username: cleanUsername, role: row ? (row.role === 2 ? 'dev' : row.role === 1 ? 'admin' : 'coordinator') : 'anonymous', universityId: row?.university_id ?? null }, action: 'auth.login_failed', status: 'error', errorCode: 'bad_credentials', summary: `เข้าสู่ระบบไม่สำเร็จ (${cleanUsername})`, details: { attemptedUsername: cleanUsername, reason: !row ? 'unknown_user' : row.disabled === 1 ? 'disabled' : 'bad_password' } })` before throwing `401`.
-     - When login succeeds: call `writeAuditLog(db, { request, user: record.user, action: 'auth.login', summary: `เข้าสู่ระบบสำเร็จ (${record.user.username})` })`.
-   - In `POST /api/logout`:
-     - Call `writeAuditLog(db, { request, action: 'auth.logout', summary: `ออกจากระบบ (${request.user.username})` })`.
-
+   - In `POST /api/login`: log `auth.login_failed` on invalid username, bad password, or disabled user; log `auth.login` on success.
+   - In `POST /api/logout`: log `auth.logout`.
 2. **`server/src/submissions.js`:**
-   - In `PUT /api/submissions/:key`:
-     - Load current row before calling `saveDraft`: `const prevRow = getEntryRow(db, request.user.universityId, key); const beforeEntry = prevRow ? rowToEntry(prevRow) : blankData(key); const prevStatus = prevRow?.status ?? 0;`
-     - Wrap `assertBeforeDeadline(config)` + `saveDraft(...)` in `try / catch (err)`:
-       - On success: compute `const diff = diffEntryData(beforeEntry, entry);`. If `prevStatus === 0 || diff.hasChanges`, call `writeAuditLog(db, { request, action: 'submission.save_draft', entryKey: key, summary: summarizeDraftDiff(key, diff, prevStatus), details: { versionBefore: version, versionAfter: entry.version, diff, before: { projectName: beforeEntry.projectName, summary: beforeEntry.summary, notes: beforeEntry.notes, links: beforeEntry.links, members: beforeEntry.members, files: beforeEntry.files, video: beforeEntry.video }, after: { projectName: entry.projectName, summary: entry.summary, notes: entry.notes, links: entry.links, members: entry.members, files: entry.files, video: entry.video } } })`.
-       - On catch: call `writeAuditLog(db, { request, action: 'submission.save_failed', entryKey: key, status: 'error', errorCode: err.code || 'server_error', summary: `บันทึกฉบับร่าง ${key} ไม่สำเร็จ (${err.code || 'error'})`, details: { clientVersion: version, serverVersion: prevRow?.version ?? null, errorCode: err.code } })` and rethrow `err`.
-   - In `POST /api/submissions/:key/submit`:
-     - Wrap in `try / catch (err)`:
-       - On success: call `writeAuditLog(db, { request, action: 'submission.submit', entryKey: key, targetId: entry.hash, summary: `ส่งผลงาน ${key} สำเร็จ (รหัสอ้างอิง ${entry.hash})`, details: { hash: entry.hash, version: entry.version, projectName: entry.projectName, memberCount: (entry.members || []).length, fileCount: (entry.files || []).length, hasVideo: Boolean(entry.video?.driveFileId), youtubeUrl: entry.links?.video || '' } })`.
-       - On catch: call `writeAuditLog(db, { request, action: 'submission.submit_failed', entryKey: key, status: 'error', errorCode: err.code || 'server_error', summary: `ส่งผลงาน ${key} ไม่สำเร็จ (${err.code || 'error'})`, details: { errorCode: err.code, failed: err.extra?.failed || [] } })` and rethrow `err`.
-
+   - In `PUT /api/submissions/:key`: snapshot `beforeEntry` prior to `saveDraft`, compute `diff = diffEntryData(beforeEntry, entry)`, and if `prevStatus === 0 || diff.hasChanges`, write `submission.save_draft` with `{ versionBefore, versionAfter, diff, before, after }`. Catch errors, write `submission.save_failed`, and rethrow.
+   - In `POST /api/submissions/:key/submit`: write `submission.submit` on success and `submission.submit_failed` on error.
 3. **`server/src/files.js`:**
-   - In `GET /files/:id`: allow both `'admin'` and `'dev'` to view any university's file:
-     ```js
-     if (request.user.role !== 'admin' && request.user.role !== 'dev' && row.university_id !== request.user.universityId) throw forbidden();
-     ```
-   - In `POST /submissions/:key/files`: log `file.upload` on success (`details: { fileId: Number(lastInsertRowid), kind, name, size, mime, sha256 }`) and `file.upload_failed` on error.
-   - In `DELETE /files/:id`: log `file.delete` on success (`entryKey: row.entry_key, targetId: String(row.id), details: { fileId: row.id, kind: row.kind === 0 ? 'photo' : 'work', name: row.original_name, size: row.size, mime: row.mime, sha256: row.sha256 }`).
-
+   - Allow `request.user.role === 'dev'` alongside `'admin'` on `GET /files/:id`.
+   - Log `file.upload`, `file.upload_failed`, and `file.delete`.
 4. **`server/src/video.js`:**
-   - In `POST /submissions/clip/video`: log `video.session` (`entryKey: 'clip', details: { name: cleanName(name), size, mime }`).
-   - In `POST /submissions/clip/video/confirm`: log `video.confirm` (`entryKey: 'clip', targetId: meta.id, details: { driveFileId: meta.id, name: meta.name, size, mime: meta.mimeType, replacedDriveFileIds: previous.map(p => p.drive_file_id) }`).
-   - In `DELETE /submissions/clip/video/:driveFileId`: log `video.delete` (`entryKey: 'clip', targetId: driveFileId, details: { driveFileId }`).
-
+   - Log `video.session`, `video.confirm`, and `video.delete`.
 5. **`server/src/admin.js`:**
-   - In `POST /api/admin/submissions/:universityId/:key/unlock`: read `before = listEntries(db, uni.id)[key]` before `unlockEntry`, then log `admin.unlock` with `universityId: uni.id, universityCode: uni.code, entryKey: key, details: { targetUniversityId: uni.id, targetUniversityCode: uni.code, previousHash: before?.hash ?? null, previousSubmittedAt: before?.submittedAt ?? null, versionAfter: entry.version }`.
-   - In `GET /api/admin/export.csv`, `certificates.csv`, `files.zip`, `members.zip`: log `admin.export` (`details: { format: 'export.csv' | 'certificates.csv' | 'files.zip' | 'members.zip', query: request.query }`).
+   - Log `admin.unlock` and `admin.export`.
 
 - [ ] **Step 4: Run test suite to verify all existing and new tests pass**
 
@@ -462,43 +445,197 @@ git commit -m "feat(server): record audit logs across auth, submissions, files, 
 
 ---
 
-### Task 4: Dev Audit API Plugin (`server/src/dev.js`)
+### Task 4: Multi-Layer Backups (Every 4 Hours + Google Drive Sync + Live Zip Builder)
+
+**Files:**
+- Modify: `server/src/drive.js:17-20,358-378,497-504`
+- Modify: `server/scripts/backup.js:1-72`
+- Modify: `deploy/kmutt/install-on-server.ps1:144-146`
+- Test: `server/test/backup.test.js`
+
+**Interfaces:**
+- Produces in `server/src/drive.js`:
+  - `export const BACKUP_FOLDER_NAME = '_สำรองฐานข้อมูล';`
+  - `export const BACKUP_FOLDER_KEY = 'drive.backup_folder';`
+  - `drive.ensureBackupFolder() -> Promise<string>`
+  - `drive.uploadBackupFile({ name, mime, bytes }) -> Promise<{ id, name, size, mimeType }>`
+- Produces in `server/scripts/backup.js`:
+  - `runBackup({ dbPath, uploadDir, backupDir, keepDays = 14, now = new Date(), drive = null, db = null }) -> Promise<{ dest, copied, pruned, drive: { uploaded: boolean, driveFileId?: string, uploadsSynced?: number, error?: string } }>`
+  - `getBackupStatus({ backupDir, uploadDir, db, drive }) -> { lastBackupAt: string | null, snapshotCount: number, totalDbBytes: number, uploadCount: number, recentSnapshots: Array<{ name: string, size: number, createdAt: string }>, driveConnected: boolean, driveFolderUrl: string | null }`
+  - `createLiveDbSnapshot(dbPath, destPath) -> Promise<string>`
+
+- [ ] **Step 1: Write failing tests in `server/test/backup.test.js` for Google Drive backup sync, failure resilience, and `getBackupStatus`**
+
+Append to `server/test/backup.test.js`:
+```js
+describe('runBackup with Google Drive off-site sync and getBackupStatus', () => {
+  it('uploads the DB snapshot and new uploads to Google Drive when drive is connected', async () => {
+    const s = setup();
+    const uploadedFiles = [];
+    const fakeDrive = {
+      isConnected: () => true,
+      uploadBackupFile: async ({ name, mime, bytes }) => {
+        uploadedFiles.push({ name, mime, size: bytes.length });
+        return { id: `drv-${uploadedFiles.length}`, name, size: bytes.length, mimeType: mime };
+      }
+    };
+    const db = openDb(s.dbPath);
+    try {
+      const res = await runBackup({ ...s, now: new Date('2026-11-04T19:00:00Z'), drive: fakeDrive, db });
+      expect(res.drive.uploaded).toBe(true);
+      expect(res.drive.driveFileId).toBe('drv-1');
+      expect(res.drive.uploadsSynced).toBe(1);
+      expect(uploadedFiles.map(f => f.name)).toEqual([
+        'portal-2026-11-04T19-00-00.db',
+        'upload-aaa'
+      ]);
+    } finally {
+      db.close();
+    }
+  });
+
+  it('still succeeds locally when Google Drive upload throws an error', async () => {
+    const s = setup();
+    const brokenDrive = {
+      isConnected: () => true,
+      uploadBackupFile: async () => { throw new Error('Google Drive 503'); }
+    };
+    const res = await runBackup({ ...s, now: new Date('2026-11-04T19:00:00Z'), drive: brokenDrive });
+    expect(fs.existsSync(res.dest)).toBe(true);
+    expect(res.drive.uploaded).toBe(false);
+    expect(res.drive.error).toMatch(/Google Drive 503/);
+  });
+});
+```
+
+- [ ] **Step 2: Run test to verify it fails**
+
+Run: `cd server; npx vitest run test/backup.test.js`
+Expected: FAIL (`res.drive` is `undefined`).
+
+- [ ] **Step 3: Implement Drive backup methods in `server/src/drive.js`, update `server/scripts/backup.js`, and update `deploy/kmutt/install-on-server.ps1`**
+
+1. In `server/src/drive.js`:
+   - Export `BACKUP_FOLDER_NAME = '_สำรองฐานข้อมูล'` and `BACKUP_FOLDER_KEY = 'drive.backup_folder'`.
+   - Protect `BACKUP_FOLDER_KEY` in `video.js` or `drive.js` alongside `drive.root_folder`.
+   - Inside `createDrive`, add:
+     ```js
+     async function ensureBackupFolder() {
+       const root = await ensureRootFolder();
+       return ensureFolder(BACKUP_FOLDER_KEY, BACKUP_FOLDER_NAME, root, 'root');
+     }
+     async function withBackupFolder(fn) {
+       for (let attempt = 0; ; attempt++) {
+         try {
+           return await fn(await ensureBackupFolder());
+         } catch (err) {
+           if (!err.parentMissing || attempt >= 2) throw err;
+           if (err.parentKind === 'root') clearStaleFolder(null, null, 'root');
+           deleteSetting(db, BACKUP_FOLDER_KEY);
+         }
+       }
+     }
+     const uploadBackupFile = (opts) => withBackupFolder(parent => uploadFile({ ...opts, parent }));
+     ```
+   - Export `ensureBackupFolder` and `uploadBackupFile` from `createDrive`.
+
+2. In `server/scripts/backup.js`:
+   - Extract `export async function createLiveDbSnapshot(dbPath, dest)`:
+     ```js
+     export async function createLiveDbSnapshot(dbPath, dest) {
+       if (fs.existsSync(dest)) fs.rmSync(dest);
+       const src = new sqlite.DatabaseSync(dbPath);
+       try {
+         if (typeof sqlite.backup === 'function') await sqlite.backup(src, dest);
+         else src.exec(`VACUUM INTO '${dest.replace(/'/g, "''")}'`);
+       } finally {
+         src.close();
+       }
+       return dest;
+     }
+     ```
+   - In `runBackup({ dbPath, uploadDir, backupDir, keepDays = 14, now = new Date(), drive = null, db = null })`:
+     - Run local DB snapshot + incremental uploads copy + pruning as before.
+     - Initialize `let driveResult = { uploaded: false };`.
+     - If `drive && typeof drive.isConnected === 'function' && drive.isConnected()`:
+       - Inside `try / catch (err)`:
+         - Read `fs.readFileSync(dest)` and call `const upDb = await drive.uploadBackupFile({ name: path.basename(dest), mime: 'application/vnd.sqlite3', bytes: fs.readFileSync(dest) })`.
+         - Read setting `drive.backup_uploads` from `db` (if `db` is provided, else open a temporary `DatabaseSync(dbPath)`), upload any file in `uploadDir` (excluding `tmp`) not yet in the map as `upload-<sha256>`, and save the updated map back to `settings`.
+         - Set `driveResult = { uploaded: true, driveFileId: upDb.id, uploadsSynced }`.
+       - On catch: set `driveResult = { uploaded: false, error: err.message || 'drive_backup_failed' }`.
+     - Return `{ dest, copied, pruned, drive: driveResult }`.
+   - Export `getBackupStatus({ backupDir, uploadDir, db, drive })` returning snapshot list, total sizes, and `driveFolderUrl` (using `getSetting(db, 'drive.backup_folder')` or `drive.root_folder`).
+   - When `backup.js` runs as main CLI (`npm run backup`), open `db = openDb(opts.dbPath)` and `drive = createDrive({ db, config })` so CLI / Task Scheduler runs automatically sync to Google Drive too!
+
+3. In `deploy/kmutt/install-on-server.ps1`:
+   - Change the `TTA-Portal-Backup` trigger from once daily to every 4 hours:
+     ```powershell
+     Register-ScheduledTask -TaskName $backupTask -Force -Principal $principal `
+       -Action (New-ScheduledTaskAction -Execute "$InstallDir\server\run-backup.cmd" -WorkingDirectory "$InstallDir\server") `
+       -Trigger (New-ScheduledTaskTrigger -Once -At (Get-Date).Date.AddHours(3) -RepetitionInterval (New-TimeSpan -Hours 4)) | Out-Null
+     ```
+
+- [ ] **Step 4: Run backup tests to verify they pass**
+
+Run: `cd server; npx vitest run test/backup.test.js`
+Expected: PASS.
+
+- [ ] **Step 5: Commit**
+
+```powershell
+git add server/src/drive.js server/scripts/backup.js deploy/kmutt/install-on-server.ps1 server/test/backup.test.js
+git commit -m "feat(backup): sync backups to Google Drive and run every 4 hours"
+```
+
+---
+
+### Task 5: Dev Audit & Backup API Plugin (`server/src/dev.js`)
 
 **Files:**
 - Create: `server/src/dev.js`
-- Modify: `server/src/app.js:14-95`
+- Modify: `server/src/app.js:14-98`
 - Test: `server/test/audit.test.js`
 
 **Interfaces:**
-- Consumes: `app.requireDev`, `queryAuditLogs`, `getAuditLogById`, `buildAuditLogsCsv`
+- Consumes: `app.requireDev`, `queryAuditLogs`, `getAuditLogById`, `buildAuditLogsCsv`, `writeAuditLog`, `runBackup`, `getBackupStatus`, `createLiveDbSnapshot`, `ZipArchive`
 - Produces HTTP endpoints:
   - `GET /api/dev/logs` -> `{ logs, total, stats, universities }`
   - `GET /api/dev/logs/:id` -> `{ log }` (or `404 not_found`)
   - `GET /api/dev/logs.csv` -> `text/csv; charset=utf-8` attachment `tta-audit-logs-YYYYMMDD.csv`
+  - `GET /api/dev/backups` -> `{ lastBackupAt, snapshotCount, totalDbBytes, uploadCount, recentSnapshots, driveConnected, driveFolderUrl }`
+  - `POST /api/dev/backups/run` -> `{ backup: { snapshotName, size, copied, prunedCount, drive } }`
+  - `GET /api/dev/backup.zip` -> `application/zip` stream containing `portal.db`, `uploads/<sha256>`, and `manifest.json`
 
-- [ ] **Step 1: Write failing API tests in `server/test/audit.test.js`**
+- [ ] **Step 1: Write failing API tests in `server/test/audit.test.js` for `/api/dev/logs*` and `/api/dev/backup*`**
 
 Append to `server/test/audit.test.js`:
 ```js
-describe('dev audit API (/api/dev/*)', () => {
+describe('dev audit and backup API (/api/dev/*)', () => {
   it('blocks anonymous (401), coordinator (403), and admin (403) from /api/dev/*, and allows dev (200)', async () => {
     const { app } = await makeTestApp();
     const coordCookie = await loginAs(app, 'kmutt', 'pass-kmutt-1');
     const adminCookie = await loginAs(app, 'admin1', 'pass-admin-1');
     const devCookie = await loginAs(app, 'dev1', 'pass-dev-1');
 
-    for (const url of ['/api/dev/logs', '/api/dev/logs/1', '/api/dev/logs.csv']) {
-      const anon = await app.inject({ method: 'GET', url });
+    for (const [method, url] of [
+      ['GET', '/api/dev/logs'],
+      ['GET', '/api/dev/logs/1'],
+      ['GET', '/api/dev/logs.csv'],
+      ['GET', '/api/dev/backups'],
+      ['POST', '/api/dev/backups/run'],
+      ['GET', '/api/dev/backup.zip']
+    ]) {
+      const anon = await app.inject({ method, url });
       expect(anon.statusCode, `anon ${url}`).toBe(401);
 
-      const coord = await app.inject({ method: 'GET', url, headers: { cookie: coordCookie } });
+      const coord = await app.inject({ method, url, headers: { cookie: coordCookie } });
       expect(coord.statusCode, `coord ${url}`).toBe(403);
 
-      const adm = await app.inject({ method: 'GET', url, headers: { cookie: adminCookie } });
+      const adm = await app.inject({ method, url, headers: { cookie: adminCookie } });
       expect(adm.statusCode, `admin ${url}`).toBe(403);
     }
 
-    // Also verify dev cannot access admin or coordinator routes
+    // Verify dev cannot access admin or coordinator routes
     const devToAdmin = await app.inject({ method: 'GET', url: '/api/admin/overview', headers: { cookie: devCookie } });
     expect(devToAdmin.statusCode).toBe(403);
     const devToCoord = await app.inject({ method: 'GET', url: '/api/submissions', headers: { cookie: devCookie } });
@@ -508,7 +645,7 @@ describe('dev audit API (/api/dev/*)', () => {
     expect(listRes.statusCode).toBe(200);
     const body = listRes.json();
     expect(body.universities).toHaveLength(2);
-    expect(body.logs.length).toBeGreaterThanOrEqual(3); // 3 logins above
+    expect(body.logs.length).toBeGreaterThanOrEqual(3);
 
     const firstId = body.logs[0].id;
     const detailRes = await app.inject({ method: 'GET', url: `/api/dev/logs/${firstId}`, headers: { cookie: devCookie } });
@@ -518,6 +655,18 @@ describe('dev audit API (/api/dev/*)', () => {
     const csvRes = await app.inject({ method: 'GET', url: '/api/dev/logs.csv', headers: { cookie: devCookie } });
     expect(csvRes.statusCode).toBe(200);
     expect(csvRes.headers['content-type']).toMatch(/^text\/csv; charset=utf-8/);
+
+    const bkStatus = await app.inject({ method: 'GET', url: '/api/dev/backups', headers: { cookie: devCookie } });
+    expect(bkStatus.statusCode).toBe(200);
+    expect(bkStatus.json()).toHaveProperty('snapshotCount');
+
+    const bkRun = await app.inject({ method: 'POST', url: '/api/dev/backups/run', headers: { cookie: devCookie } });
+    expect(bkRun.statusCode).toBe(200);
+    expect(bkRun.json().backup.snapshotName).toMatch(/^portal-.*\.db$/);
+
+    const bkZip = await app.inject({ method: 'GET', url: '/api/dev/backup.zip', headers: { cookie: devCookie } });
+    expect(bkZip.statusCode).toBe(200);
+    expect(bkZip.headers['content-type']).toBe('application/zip');
   });
 });
 ```
@@ -530,42 +679,17 @@ Expected: FAIL (`404` on `/api/dev/logs`).
 - [ ] **Step 3: Create `server/src/dev.js` and register in `server/src/app.js`**
 
 In `server/src/dev.js`:
-```js
-import { httpError } from './errors.js';
-import { queryAuditLogs, getAuditLogById, buildAuditLogsCsv } from './audit.js';
-
-const bangkokStamp = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Bangkok' }).replace(/-/g, '');
-
-export default async function devPlugin(app, { db }) {
-  const pre = { preHandler: app.requireDev };
-
-  app.get('/api/dev/logs', pre, async (request) => {
-    const universities = db.prepare('SELECT id, code, name FROM universities ORDER BY id').all();
-    const result = queryAuditLogs(db, request.query);
-    return { ...result, universities };
-  });
-
-  app.get('/api/dev/logs/:id', pre, async (request) => {
-    const id = Number(request.params.id);
-    if (!Number.isSafeInteger(id) || id <= 0) throw httpError(400, 'bad_request');
-    const log = getAuditLogById(db, id);
-    if (!log) throw httpError(404, 'not_found');
-    return { log };
-  });
-
-  app.get('/api/dev/logs.csv', pre, async (request, reply) => {
-    const { logs } = queryAuditLogs(db, { ...request.query, limit: 5000, offset: 0 });
-    const csv = buildAuditLogsCsv(logs);
-    reply
-      .header('Content-Type', 'text/csv; charset=utf-8')
-      .header('Content-Disposition', `attachment; filename="tta-audit-logs-${bangkokStamp()}.csv"`)
-      .header('Cache-Control', 'no-store');
-    return csv;
-  });
-}
-```
-
-Register `devPlugin` in `server/src/app.js` right after `app.register(adminPlugin, { db, config });`.
+- Implement `GET /api/dev/logs`, `GET /api/dev/logs/:id`, `GET /api/dev/logs.csv`.
+- Implement `GET /api/dev/backups` using `getBackupStatus`.
+- Implement `POST /api/dev/backups/run`:
+  - If `config.dbPath === ':memory:'` or file doesn't exist on disk yet, use `sqlite.backup(db, dest)` directly on the active `db` handle so in-memory test DBs also snapshot cleanly!
+  - Log `dev.backup_run` via `writeAuditLog`.
+- Implement `GET /api/dev/backup.zip`:
+  - Snapshot active `db` into a temp file `path.join(os.tmpdir(), 'tta-live-bk-<random>.db')` via `sqlite.backup(db, tmpDbPath)` or `db.exec("VACUUM INTO ...")`.
+  - Stream a `ZipArchive` containing `portal.db`, all files in `config.uploadDir` under `uploads/<sha256>`, and `manifest.json` (`{ createdAt, exportedBy: request.user.username }`).
+  - Clean up `tmpDbPath` when archive finalizes/closes.
+  - Log `dev.backup_download` via `writeAuditLog`.
+- Register `app.register(devPlugin, { db, config, drive });` in `server/src/app.js`.
 
 - [ ] **Step 4: Run tests to verify they pass**
 
@@ -576,12 +700,12 @@ Expected: PASS.
 
 ```powershell
 git add server/src/dev.js server/src/app.js server/test/audit.test.js
-git commit -m "feat(server): add /api/dev/logs endpoints guarded by requireDev"
+git commit -m "feat(server): add /api/dev/logs and /api/dev/backups endpoints"
 ```
 
 ---
 
-### Task 5: Frontend Dev Role Routing & Detailed Audit Log Explorer (`/dev`)
+### Task 6: Frontend Dev Role Routing, Backup Dashboard & Detailed Audit Log Explorer (`/dev`)
 
 **Files:**
 - Modify: `src/context/PortalContext.jsx:479-485`
@@ -591,7 +715,7 @@ git commit -m "feat(server): add /api/dev/logs endpoints guarded by requireDev"
 - Create: `src/components/dev/DevLogDetailModal.jsx`
 
 **Interfaces:**
-- Consumes: `GET /api/dev/logs`, `GET /api/dev/logs/:id`, `GET /api/dev/logs.csv`, `src/components/admin/admin.css` (`[data-theme="admin"]` classes `.adm*`)
+- Consumes: `GET /api/dev/logs`, `GET /api/dev/logs/:id`, `GET /api/dev/logs.csv`, `GET /api/dev/backups`, `POST /api/dev/backups/run`, `GET /api/dev/backup.zip`, `src/components/admin/admin.css`
 - Produces:
   - `isDev` in `usePortal()`
   - `/dev` route guarded by `DevLayout` (redirects `admin` to `/admin`, `coordinator` to `/dashboard`, unauthenticated to `/login`)
@@ -613,30 +737,8 @@ git commit -m "feat(server): add /api/dev/logs endpoints guarded by requireDev"
      ```
    - In `ProtectedLayout`: if `user.role === 'admin'` navigate to `/admin`; if `user.role === 'dev'` navigate to `/dev`.
    - In `AdminLayout`: if `user.role !== 'admin'` navigate to `homeFor(user)`.
-   - Add `DevLayout`:
-     ```jsx
-     function DevLayout() {
-       const { isAuthenticated, user } = usePortal();
-       const location = useLocation();
-       if (!isAuthenticated) return <Navigate to="/login" state={{ from: location }} replace />;
-       if (user.role !== 'dev') return <Navigate to={homeFor(user)} replace />;
-       return (
-         <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-           <Navbar />
-           <main style={{ flex: 1 }} className="swap-stage swap-in">
-             <Suspense fallback={<FullPageLoader />}>
-               <DevLogsView />
-             </Suspense>
-           </main>
-           <Toast />
-         </div>
-       );
-     }
-     ```
-   - In `PublicLoginRoute`:
-     ```js
-     const from = user.role === 'dev' ? '/dev' : user.role === 'admin' ? '/admin' : (location.state?.from?.pathname || '/dashboard');
-     ```
+   - Add `DevLayout` guarding `/dev` so only `user.role === 'dev'` can render `<DevLogsView />`.
+   - Update `PublicLoginRoute` to send `dev` users to `/dev`.
    - Add `<Route path="/dev" element={<DevLayout />} />` in `App()`.
 3. In `src/components/layout/Navbar.jsx`:
    - Import `TerminalWindow` from `@phosphor-icons/react`.
@@ -653,32 +755,26 @@ git commit -m "feat(server): add /api/dev/logs endpoints guarded by requireDev"
      - **Action & Outcome Card:** Action code + Thai label, Target Entry Key (`track.th` + subject group), Target ID / Confirmation Hash, Status (`ok` / `error` with `errorCode`).
      - **Structured Diff Section (when `log.details?.diff` is present):**
        - Changed project fields table (`Field`, `Before`, `After`).
-       - Team member changes:
-         - Added members (`+ ชื่อ-นามสกุล (บทบาท, รหัสนักศึกษา)` in green)
-         - Removed members (`- ชื่อ-นามสกุล (บทบาท, รหัสนักศึกษา)` in red)
-         - Edited members (`~ ชื่อ-นามสกุล`: list each changed property `before → after`)
-       - File changes (added/removed work files with file ID, filename, byte size) and clip video changes.
-     - **Before / After / Raw JSON Snapshot:** Collapsible or tabbed `<pre>` block with a "คัดลอกหลักฐาน (JSON)" button that copies the full log JSON to clipboard and triggers `showToast('คัดลอกข้อมูลหลักฐานเรียบร้อยแล้ว')`.
+       - Team member changes: Added (`+`), Removed (`-`), and Edited (`~` with each changed field `before → after`).
+       - File changes (added/removed work files) and clip video changes.
+     - **Before / After / Raw JSON Snapshot:** Collapsible `<pre>` block with a `"คัดลอกหลักฐาน (JSON)"` button.
 
 2. **`src/components/dev/DevLogsView.jsx`:**
-   - Reuses `../admin/admin.css` (`<div className="adm" data-theme="admin">`) so typography, table density, tokens, and responsive breakpoints match the portal's design language.
-   - **Header:** `"บันทึกหลักฐานการทำงานของระบบ (System Audit Logs)"`, subtitle `"สำหรับนักพัฒนาระบบ (Dev เท่านั้น) — บันทึกทุกการกระทำของผู้ประสานงานและผู้ดูแลระบบพร้อมข้อมูลเปรียบเทียบก่อน-หลัง"`, refresh button, and CSV export link (`/api/dev/logs.csv?...`).
+   - Reuses `../admin/admin.css` (`<div className="adm" data-theme="admin">`).
+   - **Backup & Disaster Recovery Section (`.adm-drive` card at top or footer):**
+     - Shows latest snapshot time, snapshot count (kept 14 days, runs every 4 hours), uploaded blob count, and Google Drive off-site sync status (`เชื่อมต่อแล้ว` + link to Drive folder, or `สำรองเฉพาะในเครื่อง`).
+     - Button `"สำรองข้อมูลทันที (Local + Google Drive)"` (`POST /api/dev/backups/run`).
+     - Download link `"ดาวน์โหลด Full Backup (.zip)"` (`href="/api/dev/backup.zip"`).
    - **Pulse strip (`.adm-pulse`):**
      1. บันทึกทั้งหมด (`stats.total`)
-     2. การส่งผลงานยืนยันแล้ว (`stats.submits`, filters to `action=submission.submit`)
-     3. การแก้ไขฉบับร่าง (`stats.saves`, filters to `action=submission.save_draft`)
-     4. รายการที่เกิดข้อผิดพลาด (`stats.errors`, alert style when `> 0`, filters to `status=error`)
-   - **Filter bar (`.adm-filters`):**
-     - Search box (`q`: ค้นหาชื่อผู้ใช้, มหาวิทยาลัย, รายการ, IP, สรุปเหตุการณ์)
-     - University select (`universityId`: ทุกมหาวิทยาลัย + 10 universities)
-     - Action select (`action`: ทุกการกระทำ, เข้า/ออกจากระบบ `auth.`, บันทึกฉบับร่าง `submission.save_draft`, ส่งผลงาน `submission.submit`, อัปโหลด/ลบไฟล์ `file.`, วิดีโอ `video.`, ผู้ดูแลปลดล็อก/ส่งออก `admin.`)
-     - Entry/Track select (`entryKey`: ทุกรายการแข่งขัน + all 18 entry keys)
-     - Status select (`status`: ทุกสถานะ, สำเร็จ `ok`, ข้อผิดพลาด `error`)
-     - Role select (`role`: ทุกบทบาท, ผู้ประสานงาน `coordinator`, ผู้ดูแล `admin`, นักพัฒนา `dev`)
+     2. การส่งผลงานยืนยันแล้ว (`stats.submits`)
+     3. การแก้ไขฉบับร่าง (`stats.saves`)
+     4. รายการที่เกิดข้อผิดพลาด (`stats.errors`)
+   - **Filter bar (`.adm-filters`) + Export CSV button (`/api/dev/logs.csv?...`):**
+     - Search box (`q`), University (`universityId`), Action category (`action`), Entry/Track (`entryKey`), Status (`status`), Role (`role`).
    - **Logs Table (`.adm-table`):**
      - Columns: `วัน-เวลา`, `ผู้ใช้งาน / มหาวิทยาลัย`, `การกระทำ`, `รายการแข่งขัน`, `สรุปสิ่งที่เปลี่ยนแปลง`, `IP`, `สถานะ`, `ดูหลักฐาน`
-     - Clicking any row or `"ดูหลักฐาน"` opens `DevLogDetailModal`.
-     - Pagination controls (`ก่อนหน้า` / `ถัดไป`, 100 rows per page).
+     - Opens `DevLogDetailModal` on click.
 
 - [ ] **Step 3: Run frontend and backend tests and verify production build**
 
@@ -689,5 +785,5 @@ Expected: All frontend tests PASS, all server tests PASS, and `vite build` succe
 
 ```powershell
 git add src/context/PortalContext.jsx src/App.jsx src/components/layout/Navbar.jsx src/components/dev/DevLogsView.jsx src/components/dev/DevLogDetailModal.jsx
-git commit -m "feat(dev): add /dev audit log viewer and dev role routing"
+git commit -m "feat(dev): add /dev audit log viewer, backup manager, and dev role routing"
 ```

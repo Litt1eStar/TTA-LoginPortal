@@ -39,9 +39,11 @@ export const LoginView = () => {
       triggerShake();
       return;
     }
-    const destination = res.user.role === 'admin'
-      ? '/admin'
-      : (location.state?.from?.pathname || '/dashboard');
+    const destination = res.user.role === 'dev'
+      ? '/dev'
+      : res.user.role === 'admin'
+        ? '/admin'
+        : (location.state?.from?.pathname || '/dashboard');
     navigate(destination, { replace: true });
   };
 

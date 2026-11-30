@@ -83,9 +83,31 @@ CREATE INDEX audit_logs_username ON audit_logs(username, created_at DESC);
 | `admin.unlock` | `POST /api/admin/submissions/:universityId/:key/unlock` (200) | `{ targetUniversityId, targetUniversityCode, previousHash, previousSubmittedAt, versionAfter }` |
 | `admin.export` | `GET /api/admin/export.csv`, `certificates.csv`, `files.zip`, `members.zip` | `{ format, query }` |
 
-## 6. Dev API & Web View
+## 6. Automated Local + Google Drive Backups & One-Click Dev Backup
 
-- `GET /api/dev/logs`: Paginated & filtered audit logs (`universityId`, `action`, `status`, `role`, `q`, `entryKey`, `from`, `to`, `limit`, `beforeId`) returning `{ logs, total, stats, universities }`.
+To ensure zero data loss even if the KMUTT server disk fails, backups work across three layers:
+
+1. **Frequent Local Snapshots (Every 4 Hours):**
+   - `server/scripts/backup.js` takes an online SQLite snapshot (`portal-YYYY-MM-DDTHH-mm-ss.db` in `backups/db/`) and incrementally copies content-addressed uploads to `backups/uploads/`, retaining 14 days of snapshots.
+   - Scheduled every 4 hours on Windows Server (`install-on-server.ps1` Task Scheduler trigger `-RepetitionInterval (New-TimeSpan -Hours 4)`) AND optionally triggered inside the running Node process or on-demand from `/dev`.
+2. **Off-Server Cloud Sync to Google Drive (`TTA2027/_สำรองฐานข้อมูล`):**
+   - Whenever `runBackup` executes (either via `backup.js` CLI, the 4-hour schedule, or the `"สำรองข้อมูลทันที"` button in `/dev`), if Google Drive OAuth is connected (`drive.isConnected()`), it uploads the freshly created `portal-<timestamp>.db` snapshot to a dedicated Drive folder `TTA2027/_สำรองฐานข้อมูล` (setting key `drive.backup_folder`).
+   - Also syncs any new files in `uploads/` to `TTA2027/_สำรองฐานข้อมูล/uploads` (tracked in setting `drive.backup_uploads_map`) so both the SQLite database (with all submissions, members, and `audit_logs`) and all uploaded files exist off-server in Google Drive.
+   - If Google Drive is not connected or temporarily unreachable, local backup still succeeds and records the warning without failing the local snapshot.
+3. **One-Click Full Backup Download & Trigger in `/dev`:**
+   - `GET /api/dev/backups`: Returns `{ lastBackupAt, snapshotCount, totalDbBytes, uploadCount, driveConnected, driveFolderUrl, recentSnapshots }`.
+   - `POST /api/dev/backups/run`: Triggers `runBackup` immediately (local snapshot + incremental uploads + Google Drive sync), logs `dev.backup_run` in `audit_logs`, and returns the result.
+   - `GET /api/dev/backup.zip`: Takes a live consistent SQLite snapshot (`portal.db`) into a temp file and streams a complete `.zip` archive containing `portal.db` + `uploads/<sha256>` + `manifest.json` directly to the dev user's browser (`tta-full-backup-YYYYMMDD-HHmmss.zip`), logging `dev.backup_download`.
+
+## 7. Dev API & Web View
+
+- `GET /api/dev/logs`: Paginated & filtered audit logs (`universityId`, `action`, `status`, `role`, `q`, `entryKey`, `from`, `to`, `limit`, `offset`) returning `{ logs, total, stats, universities }`.
 - `GET /api/dev/logs/:id`: Full single log entry including parsed `details` (`before`, `after`, `diff`).
 - `GET /api/dev/logs.csv`: UTF-8 BOM CSV export matching current filter parameters.
-- Frontend `/dev` (`src/components/dev/DevLogsView.jsx`): Summary metric strip, filter bar, expandable/modal diff viewer showing exact coordinator changes (added/edited/removed team members, project info edits, uploaded/deleted files, submission hashes), and CSV download button.
+- `GET /api/dev/backups`: Status of local snapshots and Google Drive off-site backup folder.
+- `POST /api/dev/backups/run`: Run immediate local + Google Drive backup.
+- `GET /api/dev/backup.zip`: Stream full live backup `.zip` (`portal.db` + `uploads/`) to the browser.
+- Frontend `/dev` (`src/components/dev/DevLogsView.jsx`):
+  - **Backup & Disaster Recovery Card** at the top of `/dev`: Shows latest snapshot timestamp, snapshot count, Google Drive backup status/link, `"สำรองข้อมูลทันที (Local + Drive)"` button, and `"ดาวน์โหลด Full Backup (.zip)"` button.
+  - **Audit Log Explorer:** Summary metric strip, filter bar, expandable/modal diff viewer showing exact coordinator changes (added/edited/removed team members, project info edits, uploaded/deleted files, submission hashes), and CSV download button.
+
