@@ -29,7 +29,7 @@ export const CULTURE_CATEGORY = 'การแข่งขันศิลปว�
 //   category       parent group, e.g. การแข่งขันศิลปวัฒนธรรม (optional)
 //   desc           Thai description shown under an English name (optional)
 //   maxCompetitors max competitors per team (from the sheet / meeting 2)
-//   advisorCount   max advisors (ผู้ควบคุมทีม / อาจารย์ที่ปรึกษา)
+//   advisorCount   max advisors (ผู้ควบคุมทีม / อาจารย์ผู้ควบคุมทีม)
 //   needsWorkInfo  true → form also asks for project info, links and files
 //   subjectGroups  กลุ่มสาขาวิชา list (theory / practice only)
 //   roles          allowed competitor roles: [{ name, max, required? }]
@@ -118,15 +118,30 @@ export const TRACKS = [
   {
     id: 'participants', th: 'ผู้เข้าร่วม', full: 'ผู้เข้าร่วม', desc: 'ผู้เข้าร่วมงาน (ไม่เกิน 10 คน)', en: 'Participants', icon: 'UsersThree',
     deadline: FINAL_DEADLINE, maxCompetitors: 10, advisorCount: 0, needsWorkInfo: false,
-    roles: [{ name: 'ผู้เข้าร่วม', max: 10 }],
+    roles: [
+      { name: 'คณบดี', max: 10 },
+      { name: 'รองคณบดี', max: 10 },
+      { name: 'ผู้ประสานงาน/เจ้าหน้าที่', max: 10 }
+    ],
     usesLeader: false,
     participantsOnly: true
+  },
+  {
+    id: 'others', th: 'อื่น ๆ', full: 'อื่น ๆ', desc: 'สำหรับอาจารย์ที่ปรึกษาที่ต้องการใบประกาศ จำกัดเพิ่มได้ทีมละ 1 คน', en: 'Others', icon: 'DotsThreeCircle',
+    deadline: FINAL_DEADLINE, maxCompetitors: 1, advisorCount: 0, needsWorkInfo: false,
+    roles: [{ name: 'อาจารย์ที่ปรึกษา', max: 1 }],
+    usesLeader: false,
+    participantsOnly: true,
+    personLabel: 'อาจารย์ที่ปรึกษา'
   }
 ];
 
 export const trackRoles = (track) => track?.roles || [{ name: 'ผู้แข่งขัน', max: track?.maxCompetitors || 1 }];
 export const defaultRole = (track) => trackRoles(track)[0].name;
 export const hasMultipleRoles = (track) => trackRoles(track).length > 1;
+// Label for the non-advisor people of a track
+export const personLabel = (track) =>
+  track?.personLabel || (track?.participantsOnly ? 'ผู้เข้าร่วม' : 'ผู้แข่งขัน');
 export const usesLeader = (track) => !!track?.usesLeader;
 
 // Second line under a category name: its parent group or Thai description

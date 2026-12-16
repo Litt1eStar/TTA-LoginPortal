@@ -20,6 +20,7 @@ import {
   MicrophoneStage,
   PersonSimpleRun,
   UsersThree,
+  DotsThreeCircle,
   ArrowRight,
   LockSimple
 } from '@phosphor-icons/react';
@@ -36,7 +37,8 @@ const ICON_MAP = {
   Robot,
   MicrophoneStage,
   PersonSimpleRun,
-  UsersThree
+  UsersThree,
+  DotsThreeCircle
 };
 
 // Colours per status: accent bar, icon tile and badge

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { usePortal } from '../../context/PortalContext';
 import { TITLE_PREFIXES, DEPT_BY_UNIVERSITY, departmentForUniversity, PHOTO_RULES } from '../../data/referenceData';
-import { getTrack, trackRoles, defaultRole, hasMultipleRoles } from '../../data/tracks';
+import { getTrack, trackRoles, defaultRole, hasMultipleRoles, personLabel } from '../../data/tracks';
 import { processPhoto, dataUrlToFile } from '../../utils/photo';
 import { api, uploadFile } from '../../api';
 import { X, ChalkboardTeacher, Student, Plus, Buildings, WarningCircle, Camera, Trash } from '@phosphor-icons/react';
@@ -138,7 +138,7 @@ export const MemberModal = ({ isOpen, onClose, trackId, initialType = 'student',
   const advisorLimit = track.advisorCount ?? 1;
   const advisorFull = !isEditing && !isParticipants &&
     sub.members.filter(m => m.type === 'advisor').length >= advisorLimit;
-  const advisorFullMsg = `มีอาจารย์ที่ปรึกษาครบ ${advisorLimit} ท่านแล้ว กรุณาลบท่านเดิมก่อนเพิ่มใหม่`;
+  const advisorFullMsg = `มีอาจารย์ผู้ควบคุมทีมครบ ${advisorLimit} ท่านแล้ว กรุณาลบท่านเดิมก่อนเพิ่มใหม่`;
 
   const validate = () => {
     const errs = {};
@@ -278,7 +278,7 @@ export const MemberModal = ({ isOpen, onClose, trackId, initialType = 'student',
               {isAdvisor ? <ChalkboardTeacher size={22} weight="duotone" /> : <Student size={22} weight="duotone" />}
             </div>
             <h3 className="modal-title">
-              {isEditing ? 'แก้ไข' : 'เพิ่ม'}{isParticipants ? 'ผู้เข้าร่วม' : isAdvisor ? 'อาจารย์ที่ปรึกษา' : 'ผู้แข่งขัน'}
+              {isEditing ? 'แก้ไข' : 'เพิ่ม'}{isAdvisor ? 'อาจารย์ผู้ควบคุมทีม' : personLabel(track)}
             </h3>
           </div>
           <button type="button" className="icon-btn" onClick={requestClose} aria-label="ปิด">
@@ -298,7 +298,7 @@ export const MemberModal = ({ isOpen, onClose, trackId, initialType = 'student',
               gap: '4px'
             }}>
               {typeTab('student', Student, 'ผู้แข่งขัน')}
-              {typeTab('advisor', ChalkboardTeacher, 'อาจารย์ที่ปรึกษา', advisorFull && !isAdvisor)}
+              {typeTab('advisor', ChalkboardTeacher, 'อาจารย์ผู้ควบคุมทีม', advisorFull && !isAdvisor)}
             </div>
           )}
           {!isEditing && !isParticipants && advisorFull && (
@@ -407,7 +407,7 @@ export const MemberModal = ({ isOpen, onClose, trackId, initialType = 'student',
                     const full = isRoleFull(r, roleCounts);
                     return (
                       <option key={r.name} value={r.name} disabled={full}>
-                        {r.name} ({count}/{r.max} คน){full ? ' — เต็มแล้ว' : ''}
+                        {r.name}{isParticipants ? "" : ` (${count}/${r.max} คน)`}{!isParticipants && full ? " — เต็มแล้ว" : ""}
                       </option>
                     );
                   })}

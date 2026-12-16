@@ -4,7 +4,7 @@ import { usePortal } from '../../context/PortalContext';
 import { SectionNum } from './SectionNum';
 import { MemberModal } from './MemberModal';
 import { initials } from '../../utils/formatters';
-import { getTrack, trackRoles, defaultRole, hasMultipleRoles } from '../../data/tracks';
+import { getTrack, trackRoles, defaultRole, hasMultipleRoles, personLabel as trackPersonLabel } from '../../data/tracks';
 import { Plus, PencilSimple, Trash, WarningCircle } from '@phosphor-icons/react';
 
 const fullTitleName = (m) => [m.title, m.fullName].filter(Boolean).join(' ');
@@ -57,7 +57,7 @@ export const TeamMembersSection = ({ trackId, isLocked, error, number, done }) =
   const isParticipants = !!track.participantsOnly;
   const showRoleBadge = !isParticipants;
   const roles = trackRoles(track);
-  const personLabel = isParticipants ? 'ผู้เข้าร่วม' : 'ผู้แข่งขัน';
+  const personLabel = trackPersonLabel(track);
   const advisors = sub.members.filter(m => m.type === 'advisor');
   const students = sub.members.filter(m => m.type === 'student');
   const canAddAdvisor = advisorLimit > 0 && advisors.length < advisorLimit;
@@ -115,14 +115,14 @@ export const TeamMembersSection = ({ trackId, isLocked, error, number, done }) =
         <div>
           <h3 className="section-title">
             <SectionNum number={number} done={done} />
-            {isParticipants ? 'รายชื่อผู้เข้าร่วม' : 'รายชื่อทีม'} <span className="required">*</span>
+            {isParticipants ? `รายชื่อ${personLabel}` : 'รายชื่อทีม'} <span className="required">*</span>
           </h3>
           <p className="section-desc">
             {isParticipants ? (
-              `ผู้เข้าร่วม 1-${maxCompetitors} คน ทุกคนต้องมีรูปถ่าย`
+              `${personLabel} ${maxCompetitors > 1 ? `1-${maxCompetitors}` : '1'} คน ทุกคนต้องมีรูปถ่าย`
             ) : (
               <>
-                อาจารย์ที่ปรึกษา {advisorLimit > 1 ? `1-${advisorLimit}` : '1'} ท่าน
+                อาจารย์ผู้ควบคุมทีม {advisorLimit > 1 ? `1-${advisorLimit}` : '1'} ท่าน
                 {' และ '}ผู้แข่งขัน {minCompetitors === maxCompetitors ? maxCompetitors : `${minCompetitors}-${maxCompetitors}`} คน
                 {hasMultipleRoles(track) && ` (${roles.map(r => `${r.name} ${r.max}`).join(' · ')})`}
                 {track.backstageCap ? ` · รวมฝ่าย Backstage ไม่เกิน ${track.backstageCap} คน` : ''}
@@ -161,7 +161,7 @@ export const TeamMembersSection = ({ trackId, isLocked, error, number, done }) =
       {advisorLimit > 0 && (
         <div>
           <div className="subhead">
-            อาจารย์ที่ปรึกษา{' '}
+            อาจารย์ผู้ควบคุมทีม{' '}
             <span className="badge badge-yellow">{advisors.length}/{advisorLimit}</span>
           </div>
 
@@ -185,8 +185,8 @@ export const TeamMembersSection = ({ trackId, isLocked, error, number, done }) =
               className={`dropzone ${isLocked ? '' : 'clickable'}`}
               onClick={() => !isLocked && openAdd('advisor')}
             >
-              <div>ยังไม่มีอาจารย์ที่ปรึกษา</div>
-              {!isLocked && <div className="dropzone-action">+ เพิ่มอาจารย์ที่ปรึกษา</div>}
+              <div>ยังไม่มีอาจารย์ผู้ควบคุมทีม</div>
+              {!isLocked && <div className="dropzone-action">+ เพิ่มอาจารย์ผู้ควบคุมทีม</div>}
             </div>
           )}
         </div>

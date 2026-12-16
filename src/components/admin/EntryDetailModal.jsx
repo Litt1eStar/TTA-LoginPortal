@@ -172,7 +172,7 @@ export const EntryDetailModal = ({ university, column, onClose, onUnlocked, onPr
                                   background: m.type === 'advisor' ? 'var(--yellow-bg)' : 'var(--blue-bg)',
                                   color: m.type === 'advisor' ? 'var(--color-draft)' : 'var(--blue-text)'
                                 }}>
-                                  {m.type === 'advisor' ? 'อาจารย์ที่ปรึกษา' : (m.role || 'ผู้แข่งขัน')}
+                                  {m.type === 'advisor' ? 'อาจารย์ผู้ควบคุมทีม' : (m.role || 'ผู้แข่งขัน')}
                                 </span>
                               </td>
                               <td style={td}>
@@ -246,7 +246,7 @@ export const EntryDetailModal = ({ university, column, onClose, onUnlocked, onPr
               <div>
                 <div className="modal-title">{formatCertName(previewMember)}</div>
                 <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)' }}>
-                  {previewMember.type === 'advisor' ? 'อาจารย์ที่ปรึกษา' : (previewMember.role || 'ผู้แข่งขัน')} · {university.name}
+                  {previewMember.type === 'advisor' ? 'อาจารย์ผู้ควบคุมทีม' : (previewMember.role || 'ผู้แข่งขัน')} · {university.name}
                 </div>
               </div>
               <button type="button" className="btn btn-sm btn-ghost" onClick={() => setPreviewMember(null)} aria-label="ปิดรูป"><X size={18} /></button>

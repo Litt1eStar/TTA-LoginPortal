@@ -367,7 +367,7 @@ export const DevLogDetailModal = ({ log, entryTitle, onClose, onPrev, onNext, po
                           >
                             <strong>+ {m.title}{m.fullName || '(ยังไม่ระบุชื่อ)'}</strong>{' '}
                             <span style={{ color: 'var(--color-ink-2)' }}>
-                              ({m.type === 'advisor' ? 'อาจารย์ที่ปรึกษา' : (m.role || 'ผู้แข่งขัน')}
+                              ({m.type === 'advisor' ? 'อาจารย์ผู้ควบคุมทีม' : (m.role || 'ผู้แข่งขัน')}
                               {m.studentId ? ` · รหัส ${m.studentId}` : ''}
                               {m.isLeader ? ' · หัวหน้าทีม' : ''})
                             </span>
@@ -446,7 +446,7 @@ export const DevLogDetailModal = ({ log, entryTitle, onClose, onPrev, onNext, po
                           >
                             <strong>- {m.title}{m.fullName || '(ไม่ระบุชื่อ)'}</strong>{' '}
                             <span>
-                              ({m.type === 'advisor' ? 'อาจารย์ที่ปรึกษา' : (m.role || 'ผู้แข่งขัน')}
+                              ({m.type === 'advisor' ? 'อาจารย์ผู้ควบคุมทีม' : (m.role || 'ผู้แข่งขัน')}
                               {m.studentId ? ` · รหัส ${m.studentId}` : ''})
                             </span>
                           </div>

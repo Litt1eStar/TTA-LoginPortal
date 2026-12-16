@@ -71,7 +71,7 @@ function sanitizeMember(m, track, lockedDept = null) {
       photo: sanitizePhoto(m.photo),
       studentId: '',
       year: '',
-      role: defaultRole(track),
+      role: trackRoles(track).some(r => r.name === m.role) ? m.role : defaultRole(track),
       isLeader: false
     };
   }

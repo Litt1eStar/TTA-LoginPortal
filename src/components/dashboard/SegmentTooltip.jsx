@@ -1,7 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { getRequirements } from '../../utils/requirements';
-import { trackSubtitle } from '../../data/tracks';
+import { trackSubtitle, personLabel as trackPersonLabel } from '../../data/tracks';
 import { fmtDateTime, daysUntil } from '../../utils/formatters';
 import { LockSimple, PencilSimple, CircleDashed, Receipt, Users, Images } from '@phosphor-icons/react';
 
@@ -84,7 +84,7 @@ export const SegmentTooltip = ({ item, pos }) => {
           <Users size={15} weight="bold" color="var(--text-muted)" />
           <span>
             {track.participantsOnly
-              ? `ผู้เข้าร่วม ${students}/${track.maxCompetitors}`
+              ? `${trackPersonLabel(track)} ${students}/${track.maxCompetitors}`
               : `ผู้แข่งขัน ${students}/${track.maxCompetitors} · อาจารย์ ${advisors}/${track.advisorCount ?? 1}`}
           </span>
           <span className="seg-tip-muted" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>

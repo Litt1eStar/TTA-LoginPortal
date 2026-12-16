@@ -1,4 +1,4 @@
-import { trackRoles, defaultRole, usesLeader } from '../data/tracks.js';
+import { trackRoles, defaultRole, usesLeader, personLabel as trackPersonLabel } from '../data/tracks.js';
 
 export const isValidHttpUrl = (value) => {
   const s = String(value || '').trim();
@@ -46,12 +46,12 @@ export const getRequirements = (track, sub = {}) => {
       key: 'advisors',
       section: 'team',
       label: advisorLimit > 1
-        ? `ระบุอาจารย์ที่ปรึกษา (1-${advisorLimit} ท่าน)`
-        : 'ระบุอาจารย์ที่ปรึกษา (1 ท่าน)',
+        ? `ระบุอาจารย์ผู้ควบคุมทีม (1-${advisorLimit} ท่าน)`
+        : 'ระบุอาจารย์ผู้ควบคุมทีม (1 ท่าน)',
       ok: advisors.length >= 1 && advisors.length <= advisorLimit,
       error: advisors.length === 0
-        ? 'กรุณาระบุอาจารย์ที่ปรึกษาอย่างน้อย 1 ท่าน'
-        : `อาจารย์ที่ปรึกษาเกินจำนวนที่กำหนด (สูงสุด ${advisorLimit} ท่าน)`
+        ? 'กรุณาระบุอาจารย์ผู้ควบคุมทีมอย่างน้อย 1 ท่าน'
+        : `อาจารย์ผู้ควบคุมทีมเกินจำนวนที่กำหนด (สูงสุด ${advisorLimit} ท่าน)`
     });
   }
 
@@ -63,7 +63,7 @@ export const getRequirements = (track, sub = {}) => {
   const hasRequiredRoles = roles.some(r => r.required);
   const backstageRoles = new Set(roles.filter(r => r.group === 'backstage').map(r => r.name));
   const backstageCount = students.filter(m => backstageRoles.has(m.role || defaultRole(track))).length;
-  const personLabel = isParticipants ? 'ผู้เข้าร่วม' : 'ผู้แข่งขัน';
+  const personLabel = trackPersonLabel(track);
   let teamError = '';
   if (students.length === 0) teamError = `กรุณาเพิ่ม${personLabel}อย่างน้อย ${min} คน`;
   else if (students.length < min) teamError = `จำนวน${personLabel}ไม่ครบตามเกณฑ์ (ต้องมีอย่างน้อย ${min} คน)`;
@@ -156,7 +156,7 @@ export const getFormErrors = (reqs) => {
 export const submissionSummary = (track, sub = {}) => {
   if (track.needsWorkInfo) return sub.projectName ? `“${sub.projectName}”` : '';
   const students = (sub.members || []).filter(m => m.type === 'student').length;
-  if (track.participantsOnly) return students ? `ผู้เข้าร่วม ${students} คน` : '';
+  if (track.participantsOnly) return students ? `${trackPersonLabel(track)} ${students} คน` : '';
   const advisors = (sub.members || []).filter(m => m.type === 'advisor').length;
   if (!students && !advisors) return '';
   return [students ? `ผู้แข่งขัน ${students} คน` : '', advisors ? `อาจารย์ ${advisors} ท่าน` : ''].filter(Boolean).join(' · ');

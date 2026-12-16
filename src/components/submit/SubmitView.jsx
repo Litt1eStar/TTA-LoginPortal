@@ -204,7 +204,7 @@ export const SubmitView = () => {
               style={!isTypeTransition ? { ...entrySwap.style, '--swap-in-ms': '220ms' } : undefined}
             >
               <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, color: 'var(--primary)' }}>
-                {activeTrack.category || (activeTrack.participantsOnly ? 'ผู้เข้าร่วมงาน' : 'ประเภทการแข่งขัน')}
+                {activeTrack.category || (activeTrack.participantsOnly ? (activeTrack.personLabel ? 'หมวดอื่น ๆ' : 'ผู้เข้าร่วมงาน') : 'ประเภทการแข่งขัน')}
               </div>
               <h1 style={{ fontSize: 'clamp(26px, 3.4vw, 38px)', fontWeight: 700, marginTop: '2px' }}>
                 {activeTrack.full}

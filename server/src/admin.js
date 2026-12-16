@@ -90,8 +90,8 @@ function memberRow(uni, entry, key, m, config, drivePhotos = {}) {
   const track = getTrack(key);
   const { type, subType } = entryLabels(key);
   const recipientGroup = track.participantsOnly
-    ? 'ผู้เข้าร่วม'
-    : (m.type === 'advisor' ? 'อาจารย์ที่ปรึกษา' : 'ผู้แข่งขัน');
+    ? (track.personLabel || 'ผู้เข้าร่วม')
+    : (m.type === 'advisor' ? 'อาจารย์ผู้ควบคุมทีม' : 'ผู้แข่งขัน');
   const driveFileId = drivePhotos?.[m.id]?.driveFileId || m.photo?.driveFileId || '';
   const drivePhotoUrl = driveFileId ? `https://drive.google.com/file/d/${driveFileId}/view` : '';
   const portalPhotoUrl = m.photo?.fileId ? `${config.appOrigin}/api/files/${m.photo.fileId}` : '';
@@ -142,7 +142,7 @@ export function filterMemberRows(rows, query = {}) {
   const groupLabel = group === 'competitor'
     ? 'ผู้แข่งขัน'
     : group === 'advisor'
-      ? 'อาจารย์ที่ปรึกษา'
+      ? 'อาจารย์ผู้ควบคุมทีม'
       : group === 'participant'
         ? 'ผู้เข้าร่วม'
         : '';

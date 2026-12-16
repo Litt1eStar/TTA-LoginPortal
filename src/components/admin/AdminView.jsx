@@ -40,7 +40,7 @@ const ROW_FILTERS = [
 const GROUP_OPTIONS = [
   { id: 'all', label: 'ทุกกลุ่มผู้รับ', labelTh: '' },
   { id: 'competitor', label: 'ผู้แข่งขัน', labelTh: 'ผู้แข่งขัน' },
-  { id: 'advisor', label: 'อาจารย์ที่ปรึกษา', labelTh: 'อาจารย์ที่ปรึกษา' },
+  { id: 'advisor', label: 'อาจารย์ผู้ควบคุมทีม', labelTh: 'อาจารย์ผู้ควบคุมทีม' },
   { id: 'participant', label: 'ผู้เข้าร่วม', labelTh: 'ผู้เข้าร่วม' }
 ];
 
@@ -168,7 +168,7 @@ export const AdminView = () => {
       noSubmission: universities.filter(u => submittedCount(u.id) === 0).length,
       missingPhotos: allMembers.filter(m => !m.hasPhoto).length,
       competitors: allMembers.filter(m => m.recipientGroup === 'ผู้แข่งขัน').length,
-      advisors: allMembers.filter(m => m.recipientGroup === 'อาจารย์ที่ปรึกษา').length,
+      advisors: allMembers.filter(m => m.recipientGroup === 'อาจารย์ผู้ควบคุมทีม').length,
       participants: allMembers.filter(m => m.recipientGroup === 'ผู้เข้าร่วม').length
     };
   }, [universities, allMembers, statusOf, warnOf, submittedCount]);

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { defaultRole } from '../../data/tracks';
+import { defaultRole, hasMultipleRoles, personLabel as trackPersonLabel } from '../../data/tracks';
 import { WarningCircle, X, Check, LockSimple } from '@phosphor-icons/react';
 
 const SummaryItem = ({ label, children, wide }) => (
@@ -111,16 +111,16 @@ export const ConfirmSubmitModal = ({ isOpen, onClose, onConfirm, track, submissi
               <SummaryItem label="ชื่อผลงาน" wide>{submission.projectName || '-'}</SummaryItem>
             )}
             {showAdvisors && (
-              <SummaryItem label={`อาจารย์ที่ปรึกษา (${advisors.length})`}>
+              <SummaryItem label={`อาจารย์ผู้ควบคุมทีม (${advisors.length})`}>
                 <ul style={listStyle}>{advisors.map(m => <li key={m.id}>{nameOf(m)}</li>)}</ul>
               </SummaryItem>
             )}
-            <SummaryItem label={`${isParticipants ? 'ผู้เข้าร่วม' : 'ผู้แข่งขัน'} (${students.length})`} wide={!showAdvisors}>
+            <SummaryItem label={`${trackPersonLabel(track)} (${students.length})`} wide={!showAdvisors}>
               <ul style={listStyle}>
                 {students.map(m => (
                   <li key={m.id}>
                     {nameOf(m)}
-                    {!isParticipants ? ` (${m.role || defaultRole(track)})` : ''}
+                    {!isParticipants || hasMultipleRoles(track) ? ` (${m.role || defaultRole(track)})` : ''}
                   </li>
                 ))}
               </ul>

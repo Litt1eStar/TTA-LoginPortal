@@ -344,7 +344,7 @@ export const PortalProvider = ({ children }) => {
       // Advisor slots full → refuse; the user must delete an existing advisor first
       const advisorLimit = track.advisorCount ?? 1;
       if (memberData.type === 'advisor' && members.filter(m => m.type === 'advisor').length >= advisorLimit) {
-        showToast(`มีอาจารย์ที่ปรึกษาครบ ${advisorLimit} ท่านแล้ว กรุณาลบท่านเดิมก่อนเพิ่มใหม่`);
+        showToast(`มีอาจารย์ผู้ควบคุมทีมครบ ${advisorLimit} ท่านแล้ว กรุณาลบท่านเดิมก่อนเพิ่มใหม่`);
         return false;
       }
       const newMember = {
