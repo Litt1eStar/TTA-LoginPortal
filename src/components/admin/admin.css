@@ -236,6 +236,18 @@ button.adm-pulse-item:active { background: var(--color-none-bg); }
 .adm-note ul { margin: var(--space-2, 0.5rem) 0 0; padding-left: 1.25rem; }
 .adm-note code { overflow-wrap: anywhere; }
 
+/* People table pagination */
+.adm-pager { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm) var(--space-md); flex-wrap: wrap; padding: var(--space-md) var(--space-lg); border-top: var(--rule-hair) solid var(--color-rule); font-size: var(--text-sm); color: var(--color-ink-2); }
+.adm-pager-size { display: inline-flex; align-items: center; gap: var(--space-xs); white-space: nowrap; }
+.adm-pager .adm-select { width: auto; min-width: 76px; }
+.adm-pager-nav { display: flex; align-items: center; gap: var(--space-xs) var(--space-sm); flex-wrap: wrap; }
+@media (max-width: 30rem) {
+  .adm-pager { padding-inline: var(--space-sm); }
+  .adm-pager-nav { width: 100%; justify-content: space-between; flex-wrap: nowrap; gap: var(--space-2xs); }
+  .adm-pager-nav .btn { padding-inline: 8px; }
+  .adm-pager-nav .adm-select { min-width: 60px; }
+}
+
 /* Work info switch (WorkInfoCard) */
 .adm-switch { display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 44px; font-weight: 700; font-size: var(--text-sm); color: var(--color-ink); background: none; border: 0; cursor: pointer; }
 .adm-switch:disabled { opacity: 0.55; cursor: default; }

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   DownloadSimple, FileZip, ArrowsClockwise, UsersThree, Certificate, MagnifyingGlass,
-  Table, ListBullets, WarningCircle, X, CheckCircle, PencilSimpleLine
+  Table, ListBullets, CaretLeft, CaretRight, WarningCircle, X, CheckCircle, PencilSimpleLine
 } from '@phosphor-icons/react';
 import { api } from '../../api';
 import { usePortal } from '../../context/PortalContext';
@@ -55,7 +55,8 @@ const ENTRY_STATUS = [
 const STATUS_LABEL = { submitted: 'ส่งแล้ว', draft: 'ฉบับร่าง', not_started: 'ยังไม่เริ่ม' };
 
 // Every filter lives in the URL; a value equal to its default is left out
-const DEFAULTS = { view: 'matrix', uni: 'all', track: 'all', cell: 'all', rows: 'all', q: '', group: 'all', est: 'submitted', photo: '' };
+const DEFAULTS = { view: 'matrix', uni: 'all', track: 'all', cell: 'all', rows: 'all', q: '', group: 'all', est: 'submitted', photo: '', page: '1', per: '10' };
+const PAGE_SIZES = ['10', '25', '50', '100'];
 
 // Same fields as the server's export filter (server/src/admin.js, memberSearchText)
 const memberSearchText = (m) =>
@@ -83,6 +84,9 @@ export const AdminView = () => {
   const setFilters = useCallback((patch, { reset = false } = {}) => {
     setSearchParams(prev => {
       const next = new URLSearchParams(reset ? '' : prev);
+      // The page size survives a reset; any other change starts again at page 1
+      if (reset && prev.get('per')) next.set('per', prev.get('per'));
+      if (!('page' in patch)) next.delete('page');
       for (const [k, v] of Object.entries(patch)) {
         const value = k === 'view' ? (v === 'directory' ? 'people' : v) : v;
         if (value === undefined || value === null || value === DEFAULTS[k] || (k === 'view' && value === 'matrix')) next.delete(k);
@@ -220,6 +224,12 @@ export const AdminView = () => {
       return true;
     });
   }, [allMembers, f.q, f.group, f.est, f.uni, f.track, f.photo]);
+
+  const perPage = PAGE_SIZES.includes(f.per) ? Number(f.per) : Number(DEFAULTS.per);
+  const pageCount = Math.max(1, Math.ceil(directoryMembers.length / perPage));
+  const page = Math.min(Math.max(1, Math.floor(Number(f.page)) || 1), pageCount);
+  const pageStart = (page - 1) * perPage;
+  const pageMembers = directoryMembers.slice(pageStart, pageStart + perPage);
 
   const draftsInSet = useMemo(() => directoryMembers.filter(m => m.entryStatus === 'draft').length, [directoryMembers]);
 
@@ -426,7 +436,7 @@ export const AdminView = () => {
           </div>
         )}
 
-        {/* Export bar: the files contain exactly the rows below */}
+        {/* Export bar: the files contain every filtered row, on all pages */}
         {viewMode === 'directory' && overview && (
           <div className="adm-export">
             <div className="adm-export-what">
@@ -552,7 +562,8 @@ export const AdminView = () => {
                   <button type="button" className="btn btn-sm" onClick={load}><ArrowsClockwise size={16} /> โหลดใหม่</button>
                 </div>
               ) : (
-                <div className="adm-scroll">
+                <>
+                  <div className="adm-scroll">
                   <table className="adm-table adm-people">
                     <thead>
                       <tr>
@@ -577,7 +588,7 @@ export const AdminView = () => {
                           </td>
                         </tr>
                       )}
-                      {directoryMembers.map((m, idx) => (
+                      {pageMembers.map((m, idx) => (
                         <tr key={`${m.universityId}-${m.entryKey}-${m.memberId}-${idx}`}>
                           <td>
                             {m.hasPhoto && m.photoDataUrl ? (
@@ -611,7 +622,37 @@ export const AdminView = () => {
                       ))}
                     </tbody>
                   </table>
-                </div>
+                  </div>
+                  {directoryMembers.length > 0 && (
+                    <nav className="adm-pager" aria-label="เปลี่ยนหน้ารายชื่อ">
+                      <label className="adm-pager-size">
+                        แสดงหน้าละ
+                        <select className="adm-select" value={String(perPage)} onChange={(e) => setFilters({ per: e.target.value })}>
+                          {PAGE_SIZES.map(n => <option key={n} value={n}>{n}</option>)}
+                        </select>
+                        คน
+                      </label>
+                      <span className="num" role="status">
+                        {pageStart + 1}–{pageStart + pageMembers.length} จาก {directoryMembers.length} คน
+                      </span>
+                      <div className="adm-pager-nav">
+                        <button type="button" className="btn btn-sm" disabled={page <= 1} onClick={() => setFilters({ page: String(page - 1) })}>
+                          <CaretLeft size={16} weight="bold" /> ก่อนหน้า
+                        </button>
+                        <label className="adm-pager-size">
+                          หน้า
+                          <select className="adm-select" value={String(page)} onChange={(e) => setFilters({ page: e.target.value })}>
+                            {Array.from({ length: pageCount }, (_, i) => <option key={i} value={String(i + 1)}>{i + 1}</option>)}
+                          </select>
+                          / {pageCount}
+                        </label>
+                        <button type="button" className="btn btn-sm" disabled={page >= pageCount} onClick={() => setFilters({ page: String(page + 1) })}>
+                          ถัดไป <CaretRight size={16} weight="bold" />
+                        </button>
+                      </div>
+                    </nav>
+                  )}
+                </>
               )
             )}
           </div>
