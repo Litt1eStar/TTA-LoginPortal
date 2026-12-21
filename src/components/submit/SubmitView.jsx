@@ -17,6 +17,7 @@ import { MobileSubmitBar } from './MobileSubmitBar';
 import { ConfirmSubmitModal } from './ConfirmSubmitModal';
 import { SubmitCelebration } from './SubmitCelebration';
 import { getRequirements, getFormErrors } from '../../utils/requirements';
+import { showsWorkInfo, canEditWorkAfterSubmit } from '../../utils/workInfo';
 import { emptySubmission } from '../../data/seedData';
 import { LockSimple, CheckCircle, CalendarBlank } from '@phosphor-icons/react';
 
@@ -28,7 +29,7 @@ const ENTRY_ORDER = new Map(ALL_ENTRY_KEYS.map((k, idx) => [k, idx]));
 export const SubmitView = () => {
   const { trackId, groupIdx: groupParam } = useParams();
   const navigate = useNavigate();
-  const { activeTrackId, setActiveTrackId, submissions, saveDraft, confirmSubmit, showToast } = usePortal();
+  const { activeTrackId, setActiveTrackId, submissions, workInfo, saveDraft, confirmSubmit, showToast } = usePortal();
 
   const validTrack = TRACKS.find(t => t.id === trackId);
   const liveTrack = validTrack || TRACKS.find(t => t.id === activeTrackId) || TRACKS[0];
@@ -94,6 +95,9 @@ export const SubmitView = () => {
 
   const isLocked = sub.status === 'submitted';
   const deadline = deadlineState(activeTrack.deadline);
+  // Work info can stay editable after registration, while the admin has it open
+  const canEditWork = canEditWorkAfterSubmit(activeTrack, sub.status, workInfo);
+  const workLocked = isLocked && !canEditWork;
 
   const handleSaveDraft = async () => {
     const res = await saveDraft(entryId);
@@ -108,7 +112,7 @@ export const SubmitView = () => {
 
   const handleAttemptSubmit = () => {
     if (deadline.closed) return;
-    const errors = getFormErrors(getRequirements(activeTrack, sub));
+    const errors = getFormErrors(getRequirements(activeTrack, sub, { workOpen: workInfo.open }));
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
       showToast('ยังกรอกข้อมูลไม่ครบ กรุณาตรวจสอบรายการที่มีเครื่องหมายสีแดง');
@@ -155,7 +159,7 @@ export const SubmitView = () => {
   const next = () => ++n;
 
   // A section is "done" when every requirement that belongs to it passes
-  const reqs = getRequirements(activeTrack, sub);
+  const reqs = getRequirements(activeTrack, sub, { workOpen: workInfo.open });
   const done = (section) => {
     const list = reqs.filter(r => r.section === section);
     return list.length > 0 && list.every(r => r.ok);
@@ -222,7 +226,7 @@ export const SubmitView = () => {
               {isLocked ? (
                 <span className="badge" style={{ fontSize: '15px', padding: '8px 16px', background: 'var(--blue-bg)', color: 'var(--blue-text)' }}>
                   <LockSimple size={16} weight="bold" />
-                  ส่งแล้ว แก้ไขไม่ได้
+                  {canEditWork ? 'ลงทะเบียนแล้ว' : 'ลงทะเบียนแล้ว แก้ไขไม่ได้'}
                 </span>
               ) : (
                 <span className="badge" style={{
@@ -267,7 +271,9 @@ export const SubmitView = () => {
               <div className="alert alert-info" style={{ marginBottom: '24px' }}>
                 <CheckCircle size={20} weight="fill" />
                 <span>
-                  ส่งผลงาน{groupName ? 'กลุ่มสาขานี้' : 'ประเภทนี้'}เรียบร้อยแล้ว หากต้องการแก้ไขข้อมูล กรุณาติดต่อกองอำนวยการ
+                  ลงทะเบียน{groupName ? 'กลุ่มสาขานี้' : 'ประเภทนี้'}เรียบร้อยแล้ว{canEditWork
+                    ? ' กรุณากรอกข้อมูลผลงานด้านล่าง หากต้องการแก้ไขรายชื่อทีม กรุณาติดต่อกองอำนวยการ'
+                    : ' หากต้องการแก้ไขข้อมูล กรุณาติดต่อกองอำนวยการ'}
                 </span>
               </div>
             )}
@@ -275,7 +281,7 @@ export const SubmitView = () => {
             {!isLocked && deadline.closed && (
               <div className="alert alert-error" style={{ marginBottom: '24px' }}>
                 <LockSimple size={20} weight="fill" />
-                <span>ประเภทนี้ปิดรับผลงานแล้ว ไม่สามารถส่งได้ หากมีข้อสงสัยกรุณาติดต่อกองอำนวยการ</span>
+                <span>ประเภทนี้ปิดรับลงทะเบียนแล้ว หากมีข้อสงสัยกรุณาติดต่อกองอำนวยการ</span>
               </div>
             )}
 
@@ -290,19 +296,19 @@ export const SubmitView = () => {
                   done={done('team')}
                 />
 
-                {/* Project info, links and video: video clip only */}
-                {activeTrack.needsWorkInfo && (
+                {/* Project info, links and video: video clip only, while an admin has it open */}
+                {showsWorkInfo(activeTrack, workInfo) && (
                   <>
                     <ProjectInfoSection
                       trackId={entryId}
-                      isLocked={isLocked}
+                      isLocked={workLocked}
                       error={formErrors.projectName}
                       number={next()}
                       done={done('projectName')}
                     />
                     <ExternalLinksSection
                       trackId={entryId}
-                      isLocked={isLocked}
+                      isLocked={workLocked}
                       error={formErrors.links}
                       number={next()}
                       done={done('links')}
@@ -310,7 +316,7 @@ export const SubmitView = () => {
                     {activeTrack.id === 'clip' && (
                       <VideoUploader
                         trackId={entryId}
-                        isLocked={isLocked}
+                        isLocked={workLocked}
                         number={next()}
                       />
                     )}

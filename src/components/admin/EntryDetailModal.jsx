@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { X, LockSimpleOpen, Warning, Paperclip, YoutubeLogo, GoogleDriveLogo, UsersThree, CaretLeft, CaretRight, MagnifyingGlassPlus } from '@phosphor-icons/react';
 import { api } from '../../api';
+import { getTrack, competitionLabel } from '../../data/tracks';
 import { fmtDateTime, formatSize } from '../../utils/formatters';
 import { StatusChip } from './StatusChip';
 
@@ -73,6 +74,7 @@ export const EntryDetailModal = ({ university, column, onClose, onUnlocked, onPr
     }
   };
 
+  const track = getTrack(column.key);
   const members = entry?.members || [];
   const files = entry?.files || [];
   const counts = { advisor: 0, student: 0 };
@@ -162,7 +164,7 @@ export const EntryDetailModal = ({ university, column, onClose, onUnlocked, onPr
                                       <MagnifyingGlassPlus size={12} weight="bold" />
                                     </span>
                                   </button>
-                                ) : (
+                                ) : track.noPhoto ? '–' : (
                                   <span style={{ color: 'var(--danger)', fontWeight: 600, fontSize: '12.5px' }}>ขาดรูป</span>
                                 )}
                               </td>
@@ -174,6 +176,9 @@ export const EntryDetailModal = ({ university, column, onClose, onUnlocked, onPr
                                 }}>
                                   {m.type === 'advisor' ? 'อาจารย์ผู้ควบคุมทีม' : (m.role || 'ผู้แข่งขัน')}
                                 </span>
+                                {track.picksCompetition && (
+                                  <div style={{ marginTop: '4px' }}>{competitionLabel(m.competition) || <span style={{ color: 'var(--danger)', fontWeight: 600 }}>ยังไม่เลือกประเภท</span>}</div>
+                                )}
                               </td>
                               <td style={td}>
                                 <div style={{ fontWeight: 700 }}>{formatCertName(m)}</div>

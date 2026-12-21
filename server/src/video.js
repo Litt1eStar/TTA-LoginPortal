@@ -1,5 +1,5 @@
 import { httpError } from './errors.js';
-import { writableEntry, extOf, cleanName } from './files.js';
+import { writableWorkEntry, extOf, cleanName } from './files.js';
 import { FOLDER_MIME_TYPE } from './drive.js';
 import { nowSec, getEntryRow, rowToEntry } from './entries.js';
 import { getSetting, listSettings } from './settings.js';
@@ -37,7 +37,7 @@ export default async function videoRoutes(app, { db, config, drive }) {
     }
   }, async (request) => {
     const { name, size, mime } = request.body;
-    writableEntry(db, config, request.user.universityId, CLIP_KEY);
+    writableWorkEntry(db, config, request.user.universityId, CLIP_KEY);
     if (!VIDEO_MIMES.has(mime) || !VIDEO_EXTS.has(extOf(name))) throw badType();
     if (size > maxBytes()) throw tooLarge();
     const clean = cleanName(name);
@@ -65,7 +65,7 @@ export default async function videoRoutes(app, { db, config, drive }) {
     }
   }, async (request) => {
     const { driveFileId } = request.body;
-    writableEntry(db, config, request.user.universityId, CLIP_KEY);
+    writableWorkEntry(db, config, request.user.universityId, CLIP_KEY);
     const folder = await drive.ensureUniversityFolder(request.user.universityCode);
     const meta = await drive.getFileMeta(driveFileId);
     if (!meta || meta.trashed) throw httpError(404, 'not_found', 'ไม่พบข้อมูล');
@@ -126,7 +126,7 @@ export default async function videoRoutes(app, { db, config, drive }) {
     }
   }, async (request) => {
     const { driveFileId } = request.params;
-    writableEntry(db, config, request.user.universityId, CLIP_KEY);
+    writableWorkEntry(db, config, request.user.universityId, CLIP_KEY);
     const folder = getSetting(db, `drive.folder.${request.user.universityCode}`);
     const meta = await drive.getFileMeta(driveFileId);
     if (meta) {
@@ -141,7 +141,7 @@ export default async function videoRoutes(app, { db, config, drive }) {
       db.prepare('DELETE FROM video_confirmations WHERE university_id = ? AND drive_file_id = ?')
         .run(request.user.universityId, driveFileId);
       db.prepare(`UPDATE submissions SET data = json_set(data, '$.video', json('null')), version = version + 1
-        WHERE university_id = ? AND entry_key = ? AND status <> 2 AND json_extract(data, '$.video.driveFileId') = ?`)
+        WHERE university_id = ? AND entry_key = ? AND json_extract(data, '$.video.driveFileId') = ?`)
         .run(request.user.universityId, CLIP_KEY, driveFileId);
       db.exec('COMMIT');
     } catch (err) {

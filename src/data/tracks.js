@@ -1,4 +1,6 @@
 export const FINAL_DEADLINE = '2026-12-30T23:59:00+07:00';
+// Work info (project name, link, video) has its own, later deadline: see utils/workInfo.js
+export const WORK_DEADLINE = '2027-01-13T18:00:00+07:00';
 
 // Subject groups (กลุ่มสาขาวิชา), names as given by the organisers
 const SUBJECT_GROUPS = [
@@ -30,7 +32,10 @@ export const CULTURE_CATEGORY = 'การแข่งขันศิลปว�
 //   desc           Thai description shown under an English name (optional)
 //   maxCompetitors max competitors per team (from the sheet / meeting 2)
 //   advisorCount   max advisors (ผู้ควบคุมทีม / อาจารย์ผู้ควบคุมทีม)
-//   needsWorkInfo  true → form also asks for project info, links and files
+//   needsWorkInfo  true → form also asks for project info, links and files,
+//                  but only while an admin has opened work info
+//   noPhoto        true → people in this track have no photo
+//   picksCompetition true → each person names the competition they belong to (member.competition)
 //   subjectGroups  กลุ่มสาขาวิชา list (theory / practice only)
 //   roles          allowed competitor roles: [{ name, max, required? }]
 //   usesLeader     true → team designates one หัวหน้าทีม
@@ -127,9 +132,11 @@ export const TRACKS = [
     participantsOnly: true
   },
   {
-    id: 'others', th: 'อื่น ๆ', full: 'อื่น ๆ', desc: 'สำหรับอาจารย์ที่ปรึกษาที่ต้องการใบประกาศ จำกัดเพิ่มได้ทีมละ 1 คน', en: 'Others', icon: 'DotsThreeCircle',
-    deadline: FINAL_DEADLINE, maxCompetitors: 1, advisorCount: 0, needsWorkInfo: false,
-    roles: [{ name: 'อาจารย์ที่ปรึกษา', max: 1 }],
+    id: 'others', th: 'อื่น ๆ', full: 'อื่น ๆ', desc: 'สำหรับอาจารย์ที่ปรึกษาที่ต้องการใบประกาศ เพิ่มได้ประเภทการแข่งขันละ 1 คน', en: 'Others', icon: 'DotsThreeCircle',
+    deadline: FINAL_DEADLINE, maxCompetitors: 17, advisorCount: 0, needsWorkInfo: false, // 17 = COMPETITIONS.length
+    roles: [{ name: 'อาจารย์ที่ปรึกษา', max: 17 }],
+    noPhoto: true,
+    picksCompetition: true,
     usesLeader: false,
     participantsOnly: true,
     personLabel: 'อาจารย์ที่ปรึกษา'
@@ -204,5 +211,14 @@ export const getTrack = (id) => {
 // (also accepts the older "ไฟฟ้า / อิเล็กทรอนิกส์ / ..." form)
 export const groupShortName = (group) =>
   String(group || '').replace(/^กลุ่มสาขาวิชา/, '').split(' / ')[0];
+
+// ---- Competitions an อื่น ๆ advisor can be added for ----
+// Every real competition: grouped tracks give one per กลุ่มสาขาวิชา. `key` is the entry key.
+export const COMPETITIONS = TRACKS.filter(t => !t.participantsOnly).flatMap(t =>
+  isGrouped(t)
+    ? t.subjectGroups.map((g, i) => ({ key: entryKey(t.id, i), group: t.th, label: `${t.th} · ${groupShortName(g)}` }))
+    : [{ key: t.id, group: t.category || '', label: t.th }]
+);
+export const competitionLabel = (key) => COMPETITIONS.find(c => c.key === key)?.label || '';
 
 export const ALLOWED_EXTENSIONS = ['pdf', 'zip', 'ppt', 'pptx'];

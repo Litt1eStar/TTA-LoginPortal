@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { publicUrl } from '../../utils/publicUrl';
 import { ArrowRight, LockSimple, CheckCircle } from '@phosphor-icons/react';
 
-// Full-screen moment after a successful submit: mascot, a "ส่งแล้ว" stamp and the
+// Full-screen moment after a successful submit: mascot, a "ลงทะเบียนแล้ว" stamp and the
 // confirmation code. Closable at once (button, Escape, or a click outside).
 export const SubmitCelebration = ({ track, groupName, hash, onClose, onNext }) => {
   const closeRef = useRef(null);
@@ -27,12 +27,12 @@ export const SubmitCelebration = ({ track, groupName, hash, onClose, onNext }) =
           ) : (
             <CheckCircle className="celebrate-mascot" size={112} weight="fill" color="#FFFFFF" />
           )}
-          <span className="stamp">ส่งแล้ว</span>
+          <span className="stamp">ลงทะเบียนแล้ว</span>
         </div>
 
         <div className="celebrate-body">
           <h2 id="celebrate-title" className="rise" style={{ '--d': '250ms', fontSize: 'var(--fs-2xl)', fontWeight: 800 }}>
-            ส่งผลงานเรียบร้อย
+            ลงทะเบียนเรียบร้อย
           </h2>
           <p className="rise" style={{ '--d': '320ms', fontSize: 'var(--fs-lg)', fontWeight: 600, color: 'var(--text-dark)' }}>
             {track.full}{groupName ? ` · ${groupName}` : ''}
@@ -51,7 +51,7 @@ export const SubmitCelebration = ({ track, groupName, hash, onClose, onNext }) =
           <div className="rise" style={{ '--d': '540ms', display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap', marginTop: '6px' }}>
             {onNext && (
               <button type="button" className="btn btn-primary" onClick={onNext}>
-                <span>ไปประเภทถัดไปที่ยังไม่ส่ง</span>
+                <span>ไปประเภทถัดไปที่ยังไม่ลงทะเบียน</span>
                 <ArrowRight size={18} weight="bold" />
               </button>
             )}

@@ -8,7 +8,7 @@ const FIELD_LABELS = {
   'links.video': 'ลิงก์วิดีโอ'
 };
 
-const MEMBER_FIELDS = ['type', 'title', 'fullName', 'studentId', 'year', 'role', 'email', 'phone', 'dept', 'isLeader', 'photoFileId'];
+const MEMBER_FIELDS = ['type', 'title', 'fullName', 'studentId', 'year', 'role', 'email', 'phone', 'dept', 'isLeader', 'competition', 'photoFileId'];
 
 function memberFieldValue(m, field) {
   if (!m) return null;

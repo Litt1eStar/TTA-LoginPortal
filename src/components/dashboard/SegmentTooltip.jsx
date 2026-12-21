@@ -1,12 +1,13 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { usePortal } from '../../context/PortalContext';
 import { getRequirements } from '../../utils/requirements';
 import { trackSubtitle, personLabel as trackPersonLabel } from '../../data/tracks';
 import { fmtDateTime, daysUntil } from '../../utils/formatters';
 import { LockSimple, PencilSimple, CircleDashed, Receipt, Users, Images } from '@phosphor-icons/react';
 
 const STATUS = {
-  submitted: { label: 'ส่งแล้ว', badge: 'badge-blue', Icon: LockSimple },
+  submitted: { label: 'ลงทะเบียนแล้ว', badge: 'badge-blue', Icon: LockSimple },
   draft: { label: 'ฉบับร่าง', badge: 'badge-yellow', Icon: PencilSimple },
   not_started: { label: 'ยังไม่เริ่ม', badge: '', Icon: CircleDashed }
 };
@@ -17,6 +18,7 @@ const EDGE = 12;
 // Detail card for one overview item. `pos` is { x, y } in viewport pixels
 // (mouse position, or under the segment when focused by keyboard).
 export const SegmentTooltip = ({ item, pos }) => {
+  const { workInfo } = usePortal();
   const ref = useRef(null);
   const [place, setPlace] = useState({ left: pos.x + OFFSET, top: pos.y + OFFSET });
 
@@ -38,7 +40,7 @@ export const SegmentTooltip = ({ item, pos }) => {
   const students = members.filter(m => m.type === 'student').length;
   const advisors = members.filter(m => m.type === 'advisor').length;
   const photos = members.filter(m => m.photo?.dataUrl).length;
-  const reqs = getRequirements(track, sub);
+  const reqs = getRequirements(track, sub, { workOpen: workInfo.open });
   const passed = reqs.filter(r => r.ok).length;
   const nextMissing = reqs.find(r => !r.ok);
   const daysLeft = daysUntil(track.deadline);
@@ -66,7 +68,7 @@ export const SegmentTooltip = ({ item, pos }) => {
       {status !== 'submitted' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
           <div className="seg-tip-row" style={{ justifyContent: 'space-between' }}>
-            <span>ความพร้อมก่อนส่ง</span>
+            <span>ความพร้อมก่อนลงทะเบียน</span>
             <strong>ครบ {passed}/{reqs.length} ข้อ</strong>
           </div>
           <div className="seg-tip-bar"><span style={{ width: `${(passed / reqs.length) * 100}%` }} /></div>
@@ -87,10 +89,10 @@ export const SegmentTooltip = ({ item, pos }) => {
               ? `${trackPersonLabel(track)} ${students}/${track.maxCompetitors}`
               : `ผู้แข่งขัน ${students}/${track.maxCompetitors} · อาจารย์ ${advisors}/${track.advisorCount ?? 1}`}
           </span>
-          <span className="seg-tip-muted" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+          {!track.noPhoto && <span className="seg-tip-muted" style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
             <Images size={14} weight="bold" />
             รูปถ่าย {photos}/{members.length}
-          </span>
+          </span>}
         </div>
       )}
 
@@ -98,7 +100,7 @@ export const SegmentTooltip = ({ item, pos }) => {
       <div className="seg-tip-muted" style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
         {status === 'submitted' && (
           <>
-            <span>ส่งเมื่อ {fmtDateTime(sub.submittedAt)}</span>
+            <span>ลงทะเบียนเมื่อ {fmtDateTime(sub.submittedAt)}</span>
             {sub.hash && (
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontFamily: 'monospace', color: 'var(--blue-text)', fontWeight: 700 }}>
                 <Receipt size={13} weight="bold" /> #{sub.hash}
@@ -113,7 +115,7 @@ export const SegmentTooltip = ({ item, pos }) => {
       </div>
 
       <div className="seg-tip-hint">
-        {status === 'submitted' ? 'คลิกเพื่อดูรายละเอียด' : status === 'draft' ? 'คลิกเพื่อทำต่อ' : 'คลิกเพื่อเริ่มส่ง'}
+        {status === 'submitted' ? 'คลิกเพื่อดูรายละเอียด' : status === 'draft' ? 'คลิกเพื่อทำต่อ' : 'คลิกเพื่อเริ่มลงทะเบียน'}
       </div>
     </div>,
     document.body

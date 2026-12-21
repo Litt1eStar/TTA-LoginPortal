@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { usePortal } from '../../context/PortalContext';
 import { TITLE_PREFIXES, DEPT_BY_UNIVERSITY, departmentForUniversity, PHOTO_RULES } from '../../data/referenceData';
-import { getTrack, trackRoles, defaultRole, hasMultipleRoles, personLabel } from '../../data/tracks';
+import { COMPETITIONS, getTrack, trackRoles, defaultRole, hasMultipleRoles, personLabel } from '../../data/tracks';
 import { processPhoto, dataUrlToFile } from '../../utils/photo';
 import { api, uploadFile } from '../../api';
 import { X, ChalkboardTeacher, Student, Plus, Buildings, WarningCircle, Camera, Trash } from '@phosphor-icons/react';
@@ -9,6 +9,14 @@ import { X, ChalkboardTeacher, Student, Plus, Buildings, WarningCircle, Camera, 
 const FieldError = ({ msg }) => msg ? (
   <div className="field-error"><WarningCircle size={16} weight="fill" />{msg}</div>
 ) : null;
+
+// [[group, competitions]], in list order; consecutive competitions share a group
+const competitionGroups = COMPETITIONS.reduce((out, c) => {
+  const last = out[out.length - 1];
+  if (last && last[0] === c.group) last[1].push(c);
+  else out.push([c.group, [c]]);
+  return out;
+}, []);
 
 export const MemberModal = ({ isOpen, onClose, trackId, initialType = 'student', initialMember = null }) => {
   const { addOrUpdateMember, submissions, user } = usePortal();
@@ -39,6 +47,7 @@ export const MemberModal = ({ isOpen, onClose, trackId, initialType = 'student',
   const [phone, setPhone] = useState('');
   const [year, setYear] = useState('3');
   const [role, setRole] = useState('');
+  const [competition, setCompetition] = useState(''); // อื่น ๆ only: entry key of the competition advised
   const [photo, setPhoto] = useState(null);
   const [errors, setErrors] = useState({});
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -63,9 +72,9 @@ export const MemberModal = ({ isOpen, onClose, trackId, initialType = 'student',
   const snapshot = useRef('');
   const formState = (o) => JSON.stringify([
     o.type, o.title, o.fullName, o.studentId, o.email, o.phone, o.year,
-    o.type === 'advisor' ? '' : o.role, o.photo?.fileId || o.photo?.dataUrl || null
+    o.type === 'advisor' ? '' : o.role, o.photo?.fileId || o.photo?.dataUrl || null, o.competition || ''
   ]);
-  const current = { type, title, fullName, studentId, email, phone, year, role, photo };
+  const current = { type, title, fullName, studentId, email, phone, year, role, photo, competition };
 
   useEffect(() => {
     if (initialMember) {
@@ -79,11 +88,12 @@ export const MemberModal = ({ isOpen, onClose, trackId, initialType = 'student',
       setYear(initialMember.year || '3');
       setRole(initRole);
       setPhoto(initialMember.photo || null);
+      setCompetition(initialMember.competition || '');
       snapshot.current = formState({
         type: initialMember.type || 'student', title: initialMember.title || '', fullName: initialMember.fullName || '',
         studentId: initialMember.studentId || '', email: initialMember.email || '', phone: initialMember.phone || '',
         year: initialMember.year || '3', role: initRole,
-        photo: initialMember.photo || null
+        photo: initialMember.photo || null, competition: initialMember.competition || ''
       });
     } else {
       const initRole = firstOpenRole(roleCounts);
@@ -96,6 +106,7 @@ export const MemberModal = ({ isOpen, onClose, trackId, initialType = 'student',
       setYear('3');
       setRole(initRole);
       setPhoto(null);
+      setCompetition('');
       snapshot.current = formState({
         type: initialType, title: initialType === 'advisor' ? 'ดร.' : 'นาย', fullName: '', studentId: '',
         email: '', phone: '', year: '3', role: initRole, photo: null
@@ -140,8 +151,14 @@ export const MemberModal = ({ isOpen, onClose, trackId, initialType = 'student',
     sub.members.filter(m => m.type === 'advisor').length >= advisorLimit;
   const advisorFullMsg = `มีอาจารย์ผู้ควบคุมทีมครบ ${advisorLimit} ท่านแล้ว กรุณาลบท่านเดิมก่อนเพิ่มใหม่`;
 
+  const takenCompetitions = new Set(sub.members.filter(m => m.id !== initialMember?.id).map(m => m.competition));
+
   const validate = () => {
     const errs = {};
+    if (track.picksCompetition) {
+      if (!competition) errs.competition = 'กรุณาเลือกประเภทการแข่งขัน';
+      else if (takenCompetitions.has(competition)) errs.competition = `ประเภทนี้มี${personLabel(track)}แล้ว`;
+    }
     if (isAdvisor && advisorFull) errs.type = advisorFullMsg;
     if (!fullName.trim()) errs.fullName = 'กรุณากรอกชื่อ-นามสกุล';
     if (!isAdvisor && !isParticipants) {
@@ -180,6 +197,7 @@ export const MemberModal = ({ isOpen, onClose, trackId, initialType = 'student',
       year: isAdvisor || isParticipants ? '' : year,
       role: isAdvisor ? undefined : (multiRole ? role : defaultRole(track)),
       isLeader: false,
+      ...(track.picksCompetition ? { competition } : {}),
       photo
     });
     if (saved === false) return;
@@ -188,13 +206,14 @@ export const MemberModal = ({ isOpen, onClose, trackId, initialType = 'student',
     if (addAnother && !isAdvisor) {
       const nextCounts = { ...roleCounts, [role]: (roleCounts[role] || 0) + 1 };
       const nextRole = firstOpenRole(nextCounts);
-      snapshot.current = formState({ ...current, fullName: '', studentId: '', email: '', phone: '', role: nextRole, photo: null });
+      snapshot.current = formState({ ...current, fullName: '', studentId: '', email: '', phone: '', role: nextRole, photo: null, competition: '' });
       setFullName('');
       setStudentId('');
       setEmail('');
       setPhone('');
       setRole(nextRole);
       setPhoto(null);
+      setCompetition('');
       setErrors({});
     } else {
       onClose();
@@ -308,7 +327,7 @@ export const MemberModal = ({ isOpen, onClose, trackId, initialType = 'student',
           )}
 
           {/* Personal photo: each person uploads their own */}
-          <div>
+          {!track.noPhoto && <div>
             <span className="field-label">
               รูปถ่าย <span className="required">*</span>
             </span>
@@ -361,7 +380,7 @@ export const MemberModal = ({ isOpen, onClose, trackId, initialType = 'student',
               />
             </div>
             <FieldError msg={errors.photo} />
-          </div>
+          </div>}
 
           {/* Title + name */}
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(120px, 1fr) 2.2fr', gap: '12px' }}>
@@ -389,8 +408,35 @@ export const MemberModal = ({ isOpen, onClose, trackId, initialType = 'student',
             </div>
           </div>
 
+          {/* อื่น ๆ: which competition this advisor belongs to (one advisor each).
+              Takes the place of the role field, which has only one value here */}
+          {track.picksCompetition && (
+            <div>
+              <label className="field-label" htmlFor="m-competition">
+                ประเภทการแข่งขัน <span className="required">*</span>
+              </label>
+              <select
+                id="m-competition"
+                className={`select ${errors.competition ? 'has-error' : ''}`}
+                value={competition}
+                onChange={(e) => { setCompetition(e.target.value); clearError('competition'); }}
+              >
+                <option value="" disabled>เลือกประเภทการแข่งขัน</option>
+                {competitionGroups.map(([group, items]) => {
+                  const options = items.map(c => (
+                    <option key={c.key} value={c.key} disabled={takenCompetitions.has(c.key)}>
+                      {c.label}{takenCompetitions.has(c.key) ? ' — เพิ่มแล้ว' : ''}
+                    </option>
+                  ));
+                  return group ? <optgroup key={group} label={group}>{options}</optgroup> : options;
+                })}
+              </select>
+              <FieldError msg={errors.competition} />
+            </div>
+          )}
+
           {/* Role: dropdown when >= 2 roles, read-only auto-filled field otherwise */}
-          {!isAdvisor && (
+          {!isAdvisor && !track.picksCompetition && (
             multiRole ? (
               <div>
                 <label className="field-label" htmlFor="m-role">

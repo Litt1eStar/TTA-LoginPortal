@@ -66,8 +66,8 @@ export const Navbar = () => {
     { id: 'admin', path: '/admin', label: 'ผู้ดูแลระบบ', icon: ShieldCheck, isActive: location.pathname === '/admin' }
   ] : [
     { id: 'dashboard', path: '/dashboard', label: 'หน้าหลัก', icon: SquaresFour, isActive: location.pathname === '/dashboard' || location.pathname === '/' },
-    { id: 'submit', path: `/submit/${activeTrackId || 'theory'}`, label: 'ส่งผลงาน', icon: PaperPlaneTilt, isActive: location.pathname.startsWith('/submit') },
-    { id: 'history', path: '/history', label: 'ประวัติการส่ง', icon: ClockCounterClockwise, isActive: location.pathname === '/history' },
+    { id: 'submit', path: `/submit/${activeTrackId || 'theory'}`, label: 'ลงทะเบียน', icon: PaperPlaneTilt, isActive: location.pathname.startsWith('/submit') },
+    { id: 'history', path: '/history', label: 'ประวัติการลงทะเบียน', icon: ClockCounterClockwise, isActive: location.pathname === '/history' },
     // Logged-in only; coordinators download their university's certificates (FEEDBACK #5)
     { id: 'certificates', path: '/certificates', label: 'เกียรติบัตร', icon: Certificate, isActive: location.pathname === '/certificates' }
   ];

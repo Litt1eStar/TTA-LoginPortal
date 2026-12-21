@@ -12,6 +12,7 @@ import { getOverviewItems } from '../../utils/entries';
 import { StatusCell, isIncompleteDraft } from './StatusChip';
 import { EntryDetailModal } from './EntryDetailModal';
 import { DriveCard } from './DriveCard';
+import { WorkInfoCard } from './WorkInfoCard';
 import { DriveTestCard } from './DriveTestCard';
 import './admin.css';
 
@@ -41,7 +42,8 @@ const GROUP_OPTIONS = [
   { id: 'all', label: 'ทุกกลุ่มผู้รับ', labelTh: '' },
   { id: 'competitor', label: 'ผู้แข่งขัน', labelTh: 'ผู้แข่งขัน' },
   { id: 'advisor', label: 'อาจารย์ผู้ควบคุมทีม', labelTh: 'อาจารย์ผู้ควบคุมทีม' },
-  { id: 'participant', label: 'ผู้เข้าร่วม', labelTh: 'ผู้เข้าร่วม' }
+  { id: 'participant', label: 'ผู้เข้าร่วม', labelTh: 'ผู้เข้าร่วม' },
+  { id: 'consultant', label: 'อาจารย์ที่ปรึกษา (อื่น ๆ)', labelTh: 'อาจารย์ที่ปรึกษา' }
 ];
 
 const ENTRY_STATUS = [
@@ -166,7 +168,7 @@ export const AdminView = () => {
       submittedEntries,
       incompleteDrafts,
       noSubmission: universities.filter(u => submittedCount(u.id) === 0).length,
-      missingPhotos: allMembers.filter(m => !m.hasPhoto).length,
+      missingPhotos: allMembers.filter(m => m.needsPhoto && !m.hasPhoto).length,
       competitors: allMembers.filter(m => m.recipientGroup === 'ผู้แข่งขัน').length,
       advisors: allMembers.filter(m => m.recipientGroup === 'อาจารย์ผู้ควบคุมทีม').length,
       participants: allMembers.filter(m => m.recipientGroup === 'ผู้เข้าร่วม').length
@@ -213,7 +215,7 @@ export const AdminView = () => {
       if (groupLabel && m.recipientGroup !== groupLabel) return false;
       if (f.uni !== 'all' && String(m.universityId) !== f.uni) return false;
       if (f.track !== 'all' && m.trackId !== f.track) return false;
-      if (f.photo === 'missing' && m.hasPhoto) return false;
+      if (f.photo === 'missing' && (m.hasPhoto || !m.needsPhoto)) return false;
       if (q && !memberSearchText(m).includes(q)) return false;
       return true;
     });
@@ -582,7 +584,7 @@ export const AdminView = () => {
                               <button type="button" className="adm-thumb" onClick={() => setPreviewMember(m)} aria-label={`ขยายรูปถ่าย ${m.fullName}`}>
                                 <img src={m.photoDataUrl} alt="" width="42" height="42" />
                               </button>
-                            ) : (
+                            ) : !m.needsPhoto ? '–' : (
                               <span className="adm-missing"><WarningCircle size={14} weight="fill" /> ขาดรูป</span>
                             )}
                           </td>
@@ -651,6 +653,14 @@ export const AdminView = () => {
           </div>
         </section>
 
+        <WorkInfoCard
+          workInfo={overview?.workInfo}
+          onChanged={(workInfo) => {
+            setOverview(o => ({ ...o, workInfo }));
+            showToast(workInfo.open ? 'เปิดรับข้อมูลผลงานแล้ว' : 'ปิดรับข้อมูลผลงานแล้ว');
+            load();
+          }}
+        />
         <DriveCard />
         <DriveTestCard />
       </div>

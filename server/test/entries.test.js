@@ -20,12 +20,12 @@ describe('isValidEntryKey', () => {
 });
 
 describe('allEntryKeys', () => {
-  it('has 18 valid keys in TRACKS order', () => {
+  it('has 19 valid keys in TRACKS order', () => {
     const keys = allEntryKeys();
-    expect(keys).toHaveLength(18);
+    expect(keys).toHaveLength(19);
     expect(keys.slice(0, 2)).toEqual(['theory.g0', 'theory.g1']);
     expect(keys).toContain('practice.g3');
-    expect(keys.at(-1)).toBe('participants');
+    expect(keys.at(-1)).toBe('others');
     expect(keys.every(isValidEntryKey)).toBe(true);
   });
 });
@@ -92,12 +92,12 @@ describe('sanitizeData robustness', () => {
 });
 
 describe('listEntries', () => {
-  it('creates 18 blank entries on first call, once', () => {
+  it('creates 19 blank entries on first call, once', () => {
     const entries = listEntries(db, 1);
-    expect(Object.keys(entries)).toHaveLength(18);
+    expect(Object.keys(entries)).toHaveLength(19);
     expect(entries.clip).toMatchObject({ status: 'not_started', version: 1, draftAt: null, submittedAt: null, hash: null, projectName: '' });
     listEntries(db, 1);
-    expect(db.prepare('SELECT COUNT(*) AS n FROM submissions').get().n).toBe(18);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM submissions').get().n).toBe(19);
     expect(rowToEntry(getEntryRow(db, 1, 'theory.g2')).subjectGroup).toBe('กลุ่มสาขาวิชาโยธา');
   });
 });
@@ -112,7 +112,7 @@ describe('participants track (P-5)', () => {
     const d = sanitizeData('participants', { members }, 'kmutt');
     expect(d.members).toHaveLength(10);
     expect(d.members[0]).toMatchObject({
-      id: 'p0', type: 'student', role: 'ผู้เข้าร่วม',
+      id: 'p0', type: 'student', role: 'คณบดี',
       dept: '', studentId: '', year: '', email: '', phone: '', isLeader: false
     });
   });

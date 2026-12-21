@@ -9,10 +9,10 @@ import { PaperPlaneTilt } from '@phosphor-icons/react';
 // the screen (shown by index.css) with the readiness count and the submit button. Tapping the
 // count jumps to the full checklist.
 export const MobileSubmitBar = ({ trackId, isLocked, isClosed, onAttemptSubmit }) => {
-  const { submissions } = usePortal();
+  const { submissions, workInfo } = usePortal();
   if (isLocked) return null;
   const sub = submissions[trackId] || { members: [], files: [], links: {} };
-  const criteria = getRequirements(getTrack(trackId), sub);
+  const criteria = getRequirements(getTrack(trackId), sub, { workOpen: workInfo.open });
   const completed = criteria.filter(c => c.ok).length;
   const allDone = completed === criteria.length;
 
@@ -21,10 +21,10 @@ export const MobileSubmitBar = ({ trackId, isLocked, isClosed, onAttemptSubmit }
 
   // Portalled to <body>: the page wrappers animate with transforms, which would break position: fixed
   return createPortal(
-    <div className="mobile-submit-bar" role="region" aria-label="ส่งผลงาน">
+    <div className="mobile-submit-bar" role="region" aria-label="ลงทะเบียน">
       <button type="button" className="msb-ready" onClick={showChecklist} data-done={allDone}>
         <strong>{completed}/{criteria.length}</strong>
-        <span>{allDone ? 'พร้อมส่ง' : 'ดูรายการที่ขาด'}</span>
+        <span>{allDone ? 'พร้อมลงทะเบียน' : 'ดูรายการที่ขาด'}</span>
       </button>
       <button
         type="button"
@@ -33,7 +33,7 @@ export const MobileSubmitBar = ({ trackId, isLocked, isClosed, onAttemptSubmit }
         disabled={isClosed}
       >
         <PaperPlaneTilt size={18} weight="fill" />
-        <span>{isClosed ? 'ปิดรับแล้ว' : 'ตรวจสอบและส่ง'}</span>
+        <span>{isClosed ? 'ปิดรับแล้ว' : 'ตรวจสอบและลงทะเบียน'}</span>
       </button>
     </div>,
     document.body

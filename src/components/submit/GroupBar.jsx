@@ -5,7 +5,7 @@ import { LockSimple, PencilSimple, CircleDashed } from '@phosphor-icons/react';
 
 const statusIcon = (status, active) => {
   const color = active ? '#FFFFFF' : undefined;
-  if (status === 'submitted') return <LockSimple size={15} weight="bold" color={color || 'var(--blue-text)'} aria-label="ส่งแล้ว" />;
+  if (status === 'submitted') return <LockSimple size={15} weight="bold" color={color || 'var(--blue-text)'} aria-label="ลงทะเบียนแล้ว" />;
   if (status === 'draft') return <PencilSimple size={15} weight="bold" color={color || '#B07A00'} aria-label="ฉบับร่าง" />;
   return <CircleDashed size={15} weight="bold" color={color || '#8A8D9C'} aria-label="ยังไม่เริ่ม" />;
 };
@@ -20,7 +20,7 @@ export const GroupBar = ({ track, activeGroup, onSelect }) => {
   return (
     <div className="card" style={{ marginBottom: '24px', gap: '14px' }}>
       <h3 className="section-title" style={{ fontSize: 'var(--fs-lg)' }}>
-        กลุ่มสาขาวิชา <span className="badge badge-orange">ส่งแล้ว {sent}/{track.subjectGroups.length}</span>
+        กลุ่มสาขาวิชา <span className="badge badge-orange">ลงทะเบียนแล้ว {sent}/{track.subjectGroups.length}</span>
       </h3>
 
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }} role="tablist" aria-label="กลุ่มสาขาวิชา">

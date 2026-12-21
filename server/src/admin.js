@@ -1,13 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ZipArchive } from 'archiver';
-import { getTrack, parseEntryKey } from '../../src/data/tracks.js';
+import { getTrack, parseEntryKey, competitionLabel } from '../../src/data/tracks.js';
 import { getRequirements } from '../../src/utils/requirements.js';
 import { httpError } from './errors.js';
 import { allEntryKeys, isValidEntryKey, listEntries, unlockEntry } from './entries.js';
 import { buildMembersCsv, buildCertificatesCsv } from './csv.js';
 import { getSetting } from './settings.js';
 import { writeAuditLog } from './audit.js';
+import { getWorkInfo, setWorkInfoOpen } from './workInfo.js';
 
 const STATUS_TH = { submitted: 'ส่งแล้ว', draft: 'ฉบับร่าง', not_started: 'ยังไม่เริ่ม' };
 
@@ -89,6 +90,8 @@ function drivePhotoMapFor(db, uniCode, key) {
 function memberRow(uni, entry, key, m, config, drivePhotos = {}) {
   const track = getTrack(key);
   const { type, subType } = entryLabels(key);
+  // An อื่น ๆ advisor's certificate names the competition they advise, not "อื่น ๆ"
+  const competition = track.picksCompetition ? competitionLabel(m.competition) : '';
   const recipientGroup = track.participantsOnly
     ? (track.personLabel || 'ผู้เข้าร่วม')
     : (m.type === 'advisor' ? 'อาจารย์ผู้ควบคุมทีม' : 'ผู้แข่งขัน');
@@ -103,7 +106,7 @@ function memberRow(uni, entry, key, m, config, drivePhotos = {}) {
     trackId: track.id,
     entryStatus: entry.status,
     type,
-    subType,
+    subType: competition || subType,
     status: STATUS_TH[entry.status] || entry.status,
     recipientGroup,
     role: m.type === 'advisor' ? 'อาจารย์' : (m.role || 'ผู้แข่งขัน'),
@@ -113,12 +116,13 @@ function memberRow(uni, entry, key, m, config, drivePhotos = {}) {
     title: m.title,
     fullName: m.fullName,
     certName: formatCertName(m.title, m.fullName),
-    certCompetition: formatCertCompetition(key),
+    certCompetition: formatCertCompetition(competition ? m.competition : key),
     dept: m.dept,
     studentId: m.type === 'student' ? m.studentId : '',
     year: m.type === 'student' ? m.year : '',
     email: m.email,
     phone: m.phone,
+    needsPhoto: !track.noPhoto,
     hasPhoto: Boolean(m.photo?.fileId || m.photo?.dataUrl),
     photoDataUrl: m.photo?.dataUrl || (m.photo?.fileId ? `/api/files/${m.photo.fileId}` : ''),
     drivePhotoUrl,
@@ -145,14 +149,16 @@ export function filterMemberRows(rows, query = {}) {
       ? 'อาจารย์ผู้ควบคุมทีม'
       : group === 'participant'
         ? 'ผู้เข้าร่วม'
-        : '';
+        : group === 'consultant'
+          ? 'อาจารย์ที่ปรึกษา'
+          : '';
 
   return rows.filter((r) => {
     if (status && status !== 'all' && r.entryStatus !== status) return false;
     if (groupLabel && r.recipientGroup !== groupLabel) return false;
     if (universityId && universityId !== 'all' && Number(r.universityId) !== Number(universityId)) return false;
     if (trackId && trackId !== 'all' && r.trackId !== trackId && r.entryKey !== trackId) return false;
-    if (missingPhoto && r.hasPhoto) return false;
+    if (missingPhoto && (r.hasPhoto || !r.needsPhoto)) return false;
     // Same fields as the admin directory search (src/components/admin/AdminView.jsx, memberSearchText)
     if (q && !memberSearchText(r).includes(q)) return false;
     return true;
@@ -203,6 +209,7 @@ export function buildMembersZipPlan(db, config) {
         counts[role] += 1;
         const row = { ...memberRow(uni, entry, key, m, config, drivePhotos), photoFile: '' };
         const who = `${uni.code}/${key}: ${m.fullName || m.id}`;
+        if (track.noPhoto) return row;
         if (!m.photo?.fileId) { missing.push(`${who} (ไม่มีรูปถ่าย)`); return row; }
         const file = fileRow.get(Number(m.photo.fileId), uni.id, key);
         if (!file) { missing.push(`${who} (ไม่พบรูปในฐานข้อมูล)`); return row; }
@@ -273,6 +280,7 @@ export default async function adminPlugin(app, { db, config }) {
     const entries = {};
     const summaries = {};
     const members = [];
+    const workInfo = getWorkInfo(db, config);
     for (const uni of universities) {
       const list = listEntries(db, uni.id);
       entries[uni.id] = {};
@@ -280,14 +288,14 @@ export default async function adminPlugin(app, { db, config }) {
       for (const key of allEntryKeys()) {
         const e = list[key];
         const listMembers = e.members || [];
-        const reqs = getRequirements(getTrack(key), e);
+        const reqs = getRequirements(getTrack(key), e, { workOpen: workInfo.open });
         const failed = reqs.find(r => !r.ok);
         entries[uni.id][key] = { status: e.status, submittedAt: e.submittedAt };
         summaries[uni.id][key] = {
           memberCount: listMembers.length,
           studentCount: listMembers.filter(m => m.type === 'student').length,
           advisorCount: listMembers.filter(m => m.type === 'advisor').length,
-          missingPhotoCount: listMembers.filter(m => !m.photo?.fileId && !m.photo?.dataUrl).length,
+          missingPhotoCount: getTrack(key).noPhoto ? 0 : listMembers.filter(m => !m.photo?.fileId && !m.photo?.dataUrl).length,
           ready: !failed,
           firstError: failed?.error || ''
         };
@@ -295,7 +303,23 @@ export default async function adminPlugin(app, { db, config }) {
         for (const m of listMembers) members.push(memberRow(uni, e, key, m, config, drivePhotos));
       }
     }
-    return { universities, entries, summaries, members };
+    return { universities, entries, summaries, members, workInfo };
+  });
+
+  app.put('/api/admin/work-info', {
+    ...pre,
+    schema: { body: { type: 'object', required: ['open'], additionalProperties: false, properties: { open: { type: 'boolean' } } } }
+  }, async (request) => {
+    const { open } = request.body;
+    setWorkInfoOpen(db, open);
+    writeAuditLog(db, {
+      request,
+      action: 'admin.work_info',
+      targetId: open ? 'open' : 'closed',
+      summary: open ? 'ผู้ดูแลเปิดรับข้อมูลผลงาน' : 'ผู้ดูแลปิดรับข้อมูลผลงาน',
+      details: { open }
+    });
+    return { workInfo: getWorkInfo(db, config) };
   });
 
   app.get('/api/admin/submissions/:universityId/:key', pre, async (request) => {

@@ -236,6 +236,14 @@ button.adm-pulse-item:active { background: var(--color-none-bg); }
 .adm-note ul { margin: var(--space-2, 0.5rem) 0 0; padding-left: 1.25rem; }
 .adm-note code { overflow-wrap: anywhere; }
 
+/* Work info switch (WorkInfoCard) */
+.adm-switch { display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 44px; font-weight: 700; font-size: var(--text-sm); color: var(--color-ink); background: none; border: 0; cursor: pointer; }
+.adm-switch:disabled { opacity: 0.55; cursor: default; }
+.adm-switch-track { width: 48px; height: 28px; padding: 3px; border-radius: 999px; background: var(--color-ink-2); transition: background 0.2s; }
+.adm-switch-track > span { display: block; width: 22px; height: 22px; border-radius: 50%; background: #FFFFFF; transition: transform 0.2s; }
+.adm-switch[aria-checked="true"] .adm-switch-track { background: var(--color-done); }
+.adm-switch[aria-checked="true"] .adm-switch-track > span { transform: translateX(20px); }
+
 /* Drive upload test (DriveTestCard) */
 .adm-dtest-runs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-sm); }
 .adm-dtest-run { display: flex; flex-direction: column; gap: var(--space-2xs); padding: var(--space-sm) var(--space-md); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-control); background: var(--color-paper-3, transparent); }

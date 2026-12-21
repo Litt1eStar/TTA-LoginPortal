@@ -4,6 +4,7 @@ import { httpError } from './errors.js';
 import { getUserAuth, getUserByUsername, bumpSessionVersion, toClientUser } from './users.js';
 import { listEntries } from './entries.js';
 import { writeAuditLog } from './audit.js';
+import { getWorkInfo } from './workInfo.js';
 
 export const COOKIE_NAME = 'tta_session';
 const MAX_AGE = 7 * 24 * 3600;
@@ -126,7 +127,7 @@ async function authPlugin(app, { db, config }) {
       action: 'auth.login',
       summary: `เข้าสู่ระบบสำเร็จ (${record.user.username})`
     });
-    return { user: toClientUser(record.user), submissions: submissionsFor(db, record.user) };
+    return { user: toClientUser(record.user), submissions: submissionsFor(db, record.user), workInfo: getWorkInfo(db, config) };
   });
 
   app.post('/api/logout', { preHandler: requireUser }, async (request, reply) => {
@@ -142,7 +143,7 @@ async function authPlugin(app, { db, config }) {
   });
 
   app.get('/api/me', { preHandler: requireUser }, async (request) => {
-    return { user: toClientUser(request.user), submissions: submissionsFor(db, request.user) };
+    return { user: toClientUser(request.user), submissions: submissionsFor(db, request.user), workInfo: getWorkInfo(db, config) };
   });
 }
 

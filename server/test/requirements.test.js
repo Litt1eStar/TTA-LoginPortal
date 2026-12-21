@@ -3,7 +3,7 @@ import { getRequirements } from '../../src/utils/requirements.js';
 import { getTrack } from '../../src/data/tracks.js';
 
 const clip = getTrack('clip');
-const deliverables = (sub) => getRequirements(clip, sub).find(r => r.key === 'deliverables');
+const deliverables = (sub) => getRequirements(clip, sub, { workOpen: true }).find(r => r.key === 'deliverables');
 
 describe('deliverables rule (clip)', () => {
   it('fails with no link or video', () => {
@@ -92,7 +92,7 @@ describe('per-track role validation', () => {
     expect(emptyReqs.every(r => !r.ok)).toBe(true);
 
     const valid = {
-      members: [{ id: 'p1', type: 'student', fullName: 'สมชาย', role: 'ผู้เข้าร่วม', photo: { dataUrl: '/x' } }]
+      members: [{ id: 'p1', type: 'student', fullName: 'สมชาย', role: 'คณบดี', photo: { dataUrl: '/x' } }]
     };
     expect(getRequirements(pTrack, valid).every(r => r.ok)).toBe(true);
   });

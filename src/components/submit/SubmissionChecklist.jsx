@@ -2,6 +2,7 @@ import React from 'react';
 import { usePortal } from '../../context/PortalContext';
 import { getTrack } from '../../data/tracks';
 import { getRequirements } from '../../utils/requirements';
+import { canEditWorkAfterSubmit } from '../../utils/workInfo';
 import { fmtDateTime } from '../../utils/formatters';
 import {
   CheckCircle,
@@ -57,15 +58,16 @@ const Ring = ({ value, total }) => {
 };
 
 export const SubmissionChecklist = ({ trackId, onAttemptSubmit, isLocked, isClosed = false, onSaveDraft }) => {
-  const { submissions } = usePortal();
+  const { submissions, workInfo } = usePortal();
   const sub = submissions[trackId] || { members: [], files: [], links: {} };
 
-  const criteria = getRequirements(getTrack(trackId), sub);
+  const canEditWork = canEditWorkAfterSubmit(getTrack(trackId), sub.status, workInfo);
+  const criteria = getRequirements(getTrack(trackId), sub, { workOpen: workInfo.open });
   const completed = criteria.filter(c => c.ok).length;
   const allDone = completed === criteria.length;
 
   const savedLabel = isLocked && sub.submittedAt
-    ? `ส่งเมื่อ ${fmtDateTime(sub.submittedAt)}`
+    ? `ลงทะเบียนเมื่อ ${fmtDateTime(sub.submittedAt)}`
     : sub.draftAt
       ? `บันทึกร่างเมื่อ ${fmtDateTime(sub.draftAt)}`
       : 'ยังไม่ได้บันทึก';
@@ -74,14 +76,14 @@ export const SubmissionChecklist = ({ trackId, onAttemptSubmit, isLocked, isClos
     document.getElementById(`section-${section}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   return (
-    <aside className="ready-panel reveal" style={{ '--i': 1 }} aria-label="ความพร้อมในการส่ง">
+    <aside className="ready-panel reveal" style={{ '--i': 1 }} aria-label="ความพร้อมในการลงทะเบียน">
       {/* Progress */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
         <Ring value={completed} total={criteria.length} />
         <div>
-          <h3 style={{ fontSize: 'var(--fs-lg)', fontWeight: 700 }}>ความพร้อมในการส่ง</h3>
+          <h3 style={{ fontSize: 'var(--fs-lg)', fontWeight: 700 }}>{canEditWork ? 'ความพร้อมของผลงาน' : 'ความพร้อมในการลงทะเบียน'}</h3>
           <p style={{ fontSize: 'var(--fs-sm)', color: 'var(--on-ink-muted)' }}>
-            {allDone ? 'ครบแล้ว พร้อมส่ง' : `เหลืออีก ${criteria.length - completed} รายการ`}
+            {allDone ? isLocked ? 'ครบแล้ว' : 'ครบแล้ว พร้อมลงทะเบียน' : `เหลืออีก ${criteria.length - completed} รายการ`}
           </p>
         </div>
       </div>
@@ -124,7 +126,17 @@ export const SubmissionChecklist = ({ trackId, onAttemptSubmit, isLocked, isClos
       </div>
 
       {/* Actions */}
-      {isLocked ? (
+      {canEditWork ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <p style={{ fontSize: 'var(--fs-sm)', color: 'var(--on-ink-muted)' }}>
+            ลงทะเบียนแล้ว รายชื่อทีมแก้ไขไม่ได้ แต่แก้ไขข้อมูลผลงานได้ถึง {fmtDateTime(workInfo.deadline)}
+          </p>
+          <button type="button" className="btn btn-primary btn-block" onClick={onSaveDraft}>
+            <FloppyDisk size={18} weight="bold" />
+            <span>บันทึกข้อมูลผลงาน</span>
+          </button>
+        </div>
+      ) : isLocked ? (
         <div style={{
           display: 'flex',
           alignItems: 'center',
@@ -137,7 +149,7 @@ export const SubmissionChecklist = ({ trackId, onAttemptSubmit, isLocked, isClos
           fontWeight: 700
         }}>
           <LockSimple size={18} weight="bold" />
-          <span>ส่งแล้ว แก้ไขไม่ได้</span>
+          <span>ลงทะเบียนแล้ว แก้ไขไม่ได้</span>
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -155,8 +167,8 @@ export const SubmissionChecklist = ({ trackId, onAttemptSubmit, isLocked, isClos
           }}>
             <Warning size={18} weight="fill" style={{ flexShrink: 0, marginTop: '2px' }} />
             <span>{isClosed
-              ? 'ปิดรับผลงานแล้ว ไม่สามารถส่งได้'
-              : 'ตรวจสอบข้อมูลให้ถูกต้องก่อนส่ง เมื่อส่งแล้วจะแก้ไขไม่ได้'}</span>
+              ? 'ปิดรับลงทะเบียนแล้ว'
+              : 'ตรวจสอบข้อมูลให้ถูกต้องก่อนลงทะเบียน เมื่อลงทะเบียนแล้วจะแก้ไขไม่ได้'}</span>
           </div>
 
           <button
@@ -167,7 +179,7 @@ export const SubmissionChecklist = ({ trackId, onAttemptSubmit, isLocked, isClos
             style={{ minHeight: '54px', fontSize: '16px' }}
           >
             <PaperPlaneTilt size={20} weight="fill" />
-            <span>{isClosed ? 'ปิดรับแล้ว' : 'ตรวจสอบและส่งผลงาน'}</span>
+            <span>{isClosed ? 'ปิดรับแล้ว' : 'ตรวจสอบและลงทะเบียน'}</span>
           </button>
 
           <button type="button" className="btn btn-block" onClick={onSaveDraft}>

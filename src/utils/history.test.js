@@ -14,7 +14,7 @@ describe('historyRows', () => {
     const row = historyRows({})[0];
     expect(row.isSubmitted).toBe(false);
     expect(row.timestamp).toBe('-');
-    expect(row.action).toBe('เริ่มส่ง');
+    expect(row.action).toBe('เริ่มลงทะเบียน');
     expect(row.hash).toBeNull();
   });
 

@@ -1,4 +1,4 @@
-import { TRACKS, getTrack, entryKey, parseEntryKey, isGrouped, trackRoles, defaultRole, usesLeader } from '../../src/data/tracks.js';
+import { TRACKS, getTrack, entryKey, parseEntryKey, isGrouped, trackRoles, defaultRole, usesLeader, competitionLabel } from '../../src/data/tracks.js';
 import { DEPT_BY_UNIVERSITY, departmentForUniversity } from '../../src/data/referenceData.js';
 import { emptySubmission } from '../../src/data/seedData.js';
 import { tx } from './db.js';
@@ -68,7 +68,8 @@ function sanitizeMember(m, track, lockedDept = null) {
       email: '',
       phone: '',
       source: str(m.source, LIMITS.short),
-      photo: sanitizePhoto(m.photo),
+      photo: track.noPhoto ? null : sanitizePhoto(m.photo),
+      ...(track.picksCompetition ? { competition: competitionLabel(m.competition) ? m.competition : '' } : {}),
       studentId: '',
       year: '',
       role: trackRoles(track).some(r => r.name === m.role) ? m.role : defaultRole(track),
@@ -196,6 +197,15 @@ export function listEntries(db, universityId) {
 
 export { nowSec, ensureRows };
 
+// A video the client names counts only if the server confirmed it; otherwise keep the stored meta.
+function trustedVideo(db, universityId, row, video) {
+  if (!video) return null;
+  const id = video.driveFileId;
+  if (db.prepare('SELECT 1 FROM video_confirmations WHERE university_id = ? AND drive_file_id = ?').get(universityId, id)) return video;
+  const stored = rowToEntry(row).video;
+  return stored?.driveFileId === id ? stored : null;
+}
+
 export function assertBeforeDeadline(config) {
   const deadline = Date.parse(config?.deadline);
   if (Number.isNaN(deadline) || Date.now() > deadline) throw httpError(403, 'deadline_passed');
@@ -212,14 +222,7 @@ export function saveDraft(db, universityId, key, data, version) {
   if (row.version !== version) throw httpError(409, 'version_conflict', undefined, { entry: rowToEntry(row) });
   const uni = db.prepare('SELECT code FROM universities WHERE id = ?').get(universityId);
   const clean = sanitizeData(key, data, uni?.code ?? null);
-  if (clean.video) {
-    const id = clean.video.driveFileId;
-    const confirmed = db.prepare('SELECT 1 FROM video_confirmations WHERE university_id = ? AND drive_file_id = ?').get(universityId, id);
-    if (!confirmed) {
-      const stored = rowToEntry(row).video;
-      clean.video = stored?.driveFileId === id ? stored : null; // keep the stored meta, never the client's
-    }
-  }
+  clean.video = trustedVideo(db, universityId, row, clean.video);
   const keptPhotoIds = new Set((clean.members || []).map(m => m.photo?.fileId).filter(Boolean));
   tx(db, () => {
     const res = db.prepare(`
@@ -252,11 +255,33 @@ function missingFileRefs(db, universityId, key, entry) {
   return refs.some(([id, kind]) => kinds.get(id) !== kind);
 }
 
-export function submitEntry(db, universityId, key) {
+// A registered entry while work info is open: only the work fields change. Members, status and
+// the reference code stay as they were submitted.
+export function saveWorkInfo(db, universityId, key, data, version) {
+  const row = loadRow(db, universityId, key);
+  const clean = sanitizeData(key, data);
+  const next = {
+    ...JSON.parse(row.data),
+    projectName: clean.projectName,
+    summary: clean.summary,
+    notes: clean.notes,
+    links: clean.links,
+    video: trustedVideo(db, universityId, row, clean.video)
+  };
+  const res = db.prepare(`
+    UPDATE submissions SET data = ?, version = version + 1
+    WHERE university_id = ? AND entry_key = ? AND version = ? AND status = 2`
+  ).run(JSON.stringify(next), universityId, key, version);
+  const current = rowToEntry(getEntryRow(db, universityId, key));
+  if (res.changes !== 1) throw httpError(409, 'version_conflict', undefined, { entry: current });
+  return current;
+}
+
+export function submitEntry(db, universityId, key, { workOpen = false } = {}) {
   const row = loadRow(db, universityId, key);
   if (row.status === 2) throw httpError(423, 'locked');
   const entry = rowToEntry(row);
-  const failed = getRequirements(getTrack(key), entry)
+  const failed = getRequirements(getTrack(key), entry, { workOpen })
     .filter(r => !r.ok)
     .map(r => ({ key: r.key, label: r.label, error: r.error }));
   if (!failed.length && missingFileRefs(db, universityId, key, entry)) {

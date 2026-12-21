@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FINAL_DEADLINE } from '../../src/data/tracks.js';
+import { FINAL_DEADLINE, WORK_DEADLINE } from '../../src/data/tracks.js';
 
 export const SERVER_DIR = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 
@@ -26,6 +26,7 @@ export function loadConfig(env = process.env) {
     trustProxy: env.TRUST_PROXY ? (/^\d+$/.test(env.TRUST_PROXY) ? Number(env.TRUST_PROXY) : env.TRUST_PROXY) : false,
     cookieSecure: env.COOKIE_SECURE === 'true',
     deadline: env.DEADLINE || FINAL_DEADLINE,
+    workDeadline: env.WORK_DEADLINE || WORK_DEADLINE,
     maxPhotoKB: Number(env.MAX_PHOTO_KB || 200),
     maxWorkMB: Number(env.MAX_WORK_MB || 50),
     maxVideoMB: Number(env.MAX_VIDEO_MB || 500),

@@ -1,4 +1,4 @@
-import { trackRoles, defaultRole, usesLeader, personLabel as trackPersonLabel } from '../data/tracks.js';
+import { trackRoles, defaultRole, usesLeader, competitionLabel, personLabel as trackPersonLabel } from '../data/tracks.js';
 
 export const isValidHttpUrl = (value) => {
   const s = String(value || '').trim();
@@ -15,7 +15,9 @@ export const isValidHttpUrl = (value) => {
 // Each requirement: { key, section, label, ok, error, detail? }
 // `detail` names the people still missing something (shown under the checklist item).
 // `section` matches the form section that shows the error.
-export const getRequirements = (track, sub = {}) => {
+// `workOpen`: whether work info is being collected now (closed unless the caller says otherwise).
+export const getRequirements = (track, sub = {}, { workOpen = false } = {}) => {
+  const needsWork = !!track.needsWorkInfo && workOpen;
   const members = sub.members || [];
   const advisors = members.filter(m => m.type === 'advisor');
   const students = members.filter(m => m.type === 'student');
@@ -30,7 +32,7 @@ export const getRequirements = (track, sub = {}) => {
   }
   const reqs = [];
 
-  if (track.needsWorkInfo) {
+  if (needsWork) {
     reqs.push({
       key: 'projectName',
       section: 'projectName',
@@ -80,7 +82,9 @@ export const getRequirements = (track, sub = {}) => {
     else if (needLeader && !hasLeader) teamError = 'กรุณากำหนดหัวหน้าทีม';
   }
   const rangeText = max ? (min > 1 && min !== max ? `${min}-${max}` : `${max}`) : '';
-  const teamLabelText = hasRequiredRoles
+  const teamLabelText = track.picksCompetition
+    ? `${personLabel} ${students.length} คน (อย่างน้อย ${min} คน)`
+    : hasRequiredRoles
     ? `ผู้สอนหลักและผู้ช่วยสอน (${students.length}/${max} คน)`
     : needLeader
       ? `ผู้แข่งขัน ${students.length}${rangeText ? `/${rangeText}` : ''} คน พร้อมหัวหน้าทีม`
@@ -108,20 +112,42 @@ export const getRequirements = (track, sub = {}) => {
     });
   }
 
-  // Every person (advisors and competitors) needs their own photo
-  const missingPhoto = members.filter(m => !m.photo?.dataUrl);
-  reqs.push({
-    key: 'photos',
-    section: 'team',
-    label: 'ทุกคนมีรูปถ่าย',
-    ok: members.length > 0 && missingPhoto.length === 0,
-    detail: missingPhoto.length ? `รูปถ่ายขาด ${missingPhoto.length} คน: ${missingPhoto.map(m => m.fullName).join(', ')}` : '',
-    error: missingPhoto.length
-      ? `กรุณาอัปโหลดรูปถ่ายของ ${missingPhoto.map(m => m.fullName).join(', ')}`
-      : 'กรุณาเพิ่มรายชื่อทีม'
-  });
+  // One person per competition
+  if (track.picksCompetition) {
+    const missing = members.filter(m => !competitionLabel(m.competition));
+    const seen = new Set();
+    const repeated = members.find(m => m.competition && (seen.has(m.competition) || !seen.add(m.competition)));
+    const problem = missing.length
+      ? `กรุณาเลือกประเภทการแข่งขันของ ${missing.map(m => m.fullName).join(', ')}`
+      : repeated
+        ? `${competitionLabel(repeated.competition)} มี${personLabel}มากกว่า 1 คน`
+        : '';
+    reqs.push({
+      key: 'competition',
+      section: 'team',
+      label: 'ทุกคนระบุประเภทการแข่งขัน',
+      ok: members.length > 0 && !problem,
+      detail: problem,
+      error: problem || 'กรุณาเพิ่มรายชื่อทีม'
+    });
+  }
 
-  if (track.needsWorkInfo) {
+  // Every person (advisors and competitors) needs their own photo
+  if (!track.noPhoto) {
+    const missingPhoto = members.filter(m => !m.photo?.dataUrl);
+    reqs.push({
+      key: 'photos',
+      section: 'team',
+      label: 'ทุกคนมีรูปถ่าย',
+      ok: members.length > 0 && missingPhoto.length === 0,
+      detail: missingPhoto.length ? `รูปถ่ายขาด ${missingPhoto.length} คน: ${missingPhoto.map(m => m.fullName).join(', ')}` : '',
+      error: missingPhoto.length
+        ? `กรุณาอัปโหลดรูปถ่ายของ ${missingPhoto.map(m => m.fullName).join(', ')}`
+        : 'กรุณาเพิ่มรายชื่อทีม'
+    });
+  }
+
+  if (needsWork) {
     // The work-file upload was removed: a clip is delivered as a Drive video or a YouTube link
     const rawLink = (sub.links?.video || '').trim();
     const hasLinks = isValidHttpUrl(rawLink);
@@ -152,9 +178,9 @@ export const getFormErrors = (reqs) => {
 };
 
 // One-line summary used on dashboard cards and the history table.
-// Clip shows the project name; other tracks summarise the team.
+// Clip shows the project name once it has one; otherwise the team.
 export const submissionSummary = (track, sub = {}) => {
-  if (track.needsWorkInfo) return sub.projectName ? `“${sub.projectName}”` : '';
+  if (track.needsWorkInfo && sub.projectName) return `“${sub.projectName}”`;
   const students = (sub.members || []).filter(m => m.type === 'student').length;
   if (track.participantsOnly) return students ? `${trackPersonLabel(track)} ${students} คน` : '';
   const advisors = (sub.members || []).filter(m => m.type === 'advisor').length;

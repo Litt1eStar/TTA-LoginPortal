@@ -26,6 +26,6 @@ export const historyRows = (submissions) =>
       hash: isSubmitted ? sub.hash || null : null,
       filesCount: (sub.files || []).filter(f => f.status === 'done').length,
       linksCount: sub.links?.video ? 1 : 0,
-      action: isSubmitted ? 'ดูรายละเอียด' : (sub.status === 'draft' ? 'แก้ไขต่อ' : 'เริ่มส่ง')
+      action: isSubmitted ? 'ดูรายละเอียด' : (sub.status === 'draft' ? 'แก้ไขต่อ' : 'เริ่มลงทะเบียน')
     };
   }));

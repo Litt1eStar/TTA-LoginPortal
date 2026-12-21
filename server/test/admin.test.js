@@ -44,7 +44,7 @@ describe('admin access', () => {
 });
 
 describe('admin overview and detail', () => {
-  it('lists every university with all 18 keys', async () => {
+  it('lists every university with all 19 keys', async () => {
     ctx = await makeTestApp();
     seedEntries(ctx.db);
     const cookie = await loginAs(ctx.app, 'admin1', 'pass-admin-1');
@@ -52,7 +52,7 @@ describe('admin overview and detail', () => {
     expect(res.statusCode).toBe(200);
     const body = res.json();
     expect(body.universities.map(u => u.code)).toEqual(['kmutt', 'rmutt']);
-    expect(Object.keys(body.entries['1'])).toHaveLength(18);
+    expect(Object.keys(body.entries['1'])).toHaveLength(19);
     expect(body.entries['1']['theory.g0']).toEqual({ status: 'submitted', submittedAt: '2026-11-04T03:15:00.000Z' });
     expect(body.entries['2'].singing.status).toBe('draft');
     expect(body.entries['2'].clip).toEqual({ status: 'not_started', submittedAt: null });
@@ -147,7 +147,7 @@ describe('admin export.csv', () => {
     const subLines = submittedRes.rawPayload.toString('utf8').slice(1).split('\r\n').filter(Boolean);
     expect(subLines).toHaveLength(2); // header + 1 submitted advisor
     expect(subLines[0]).toContain('ลิงก์รูปถ่าย (Google Drive)');
-    expect(subLines[1]).toContain('1,ดร.สมชาย ใจดี,ดร.,สมชาย ใจดี,อาจารย์ที่ปรึกษา,อาจารย์,สอนทฤษฎี (กลุ่มสาขาวิชาไฟฟ้า),');
+    expect(subLines[1]).toContain('1,ดร.สมชาย ใจดี,ดร.,สมชาย ใจดี,อาจารย์ผู้ควบคุมทีม,อาจารย์,สอนทฤษฎี (กลุ่มสาขาวิชาไฟฟ้า),');
     expect(subLines[1]).toContain('https://drive.google.com/file/d/drive-photo-a1/view');
 
     const rawCsvRes = await ctx.app.inject({
@@ -164,7 +164,7 @@ describe('admin export.csv', () => {
     });
     const draftLines = draftRes.rawPayload.toString('utf8').slice(1).split('\r\n').filter(Boolean);
     expect(draftLines).toHaveLength(2);
-    expect(draftLines[1]).toContain('1,ดร.สมหญิง ร้องดี,ดร.,สมหญิง ร้องดี,อาจารย์ที่ปรึกษา,อาจารย์,ประกวดร้องเพลงลูกทุ่ง,');
+    expect(draftLines[1]).toContain('1,ดร.สมหญิง ร้องดี,ดร.,สมหญิง ร้องดี,อาจารย์ผู้ควบคุมทีม,อาจารย์,ประกวดร้องเพลงลูกทุ่ง,');
   });
 
   it('filters exports by search text and missing photo, like the admin directory', async () => {

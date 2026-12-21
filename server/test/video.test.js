@@ -3,12 +3,14 @@ import { makeTestApp, loginAs } from './helpers.js';
 import { fakeGoogle, connectDrive, GOOGLE_ENV } from './fakeGoogle.js';
 import { getSetting } from '../src/settings.js';
 import { ROOT_FOLDER_NAME } from '../src/drive.js';
+import { setWorkInfoOpen } from '../src/workInfo.js';
 
 const MB = 1024 * 1024;
 let t, google, kmutt;
 beforeEach(async () => {
   google = fakeGoogle();
   t = await makeTestApp(GOOGLE_ENV, { googleFetch: google.fetch });
+  setWorkInfoOpen(t.db, true); // the clip video is work info
   kmutt = await loginAs(t.app, 'kmutt', 'pass-kmutt-1');
 });
 afterEach(() => t.app.close());
@@ -56,10 +58,12 @@ describe('POST /api/submissions/clip/video', () => {
     expect(big.json().error).toBe('too_large');
   });
 
-  it('refuses a submitted clip entry with 423 and admins with 403', async () => {
+  it('lets a registered team upload only while work info is open, and refuses admins with 403', async () => {
     connectDrive(t.db, t.config);
     await session();
     t.db.prepare("UPDATE submissions SET status = 2 WHERE university_id = 1 AND entry_key = 'clip'").run();
+    expect((await session()).statusCode).toBe(200);
+    setWorkInfoOpen(t.db, false);
     expect((await session()).statusCode).toBe(423);
     const admin = await loginAs(t.app, 'admin1', 'pass-admin-1');
     expect((await session(undefined, admin)).statusCode).toBe(403);
@@ -132,7 +136,7 @@ describe('DELETE /api/submissions/clip/video/:driveFileId', () => {
   const del = (id, cookie = kmutt) =>
     t.app.inject({ method: 'DELETE', url: `/api/submissions/clip/video/${id}`, headers: { cookie } });
 
-  it('deletes own video while draft, returns updated entry, and refuses when submitted', async () => {
+  it('deletes own video while draft, returns updated entry, and refuses once locked', async () => {
     const folder = await kmuttFolder();
     google.addFile({ id: 'vid-del-001', name: 'a.mp4', size: '1', mimeType: 'video/mp4', parents: [folder] });
     google.addFile({ id: 'vid-del-002', name: 'b.mp4', size: '1', mimeType: 'video/mp4', parents: [folder] });
@@ -142,6 +146,7 @@ describe('DELETE /api/submissions/clip/video/:driveFileId', () => {
     expect(google.files.has('vid-del-001')).toBe(false);
 
     t.db.prepare("UPDATE submissions SET status = 2 WHERE university_id = 1 AND entry_key = 'clip'").run();
+    setWorkInfoOpen(t.db, false);
     expect((await del('vid-del-002')).statusCode).toBe(423);
     expect(google.files.has('vid-del-002')).toBe(true);
   });

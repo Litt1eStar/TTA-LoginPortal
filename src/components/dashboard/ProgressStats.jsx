@@ -8,7 +8,7 @@ import { UNIVERSITIES } from '../../data/referenceData';
 import { useCountUp } from '../../hooks/useMotion';
 import { ArrowRight, CheckCircle } from '@phosphor-icons/react';
 
-const STATUS_LABEL = { submitted: 'ส่งแล้ว', draft: 'ฉบับร่าง', not_started: 'ยังไม่เริ่ม' };
+const STATUS_LABEL = { submitted: 'ลงทะเบียนแล้ว', draft: 'ฉบับร่าง', not_started: 'ยังไม่เริ่ม' };
 
 // Bar clusters, in the organisers' order:
 // theory groups | practice groups | culture competitions | everything else
@@ -77,7 +77,7 @@ export const ProgressStats = () => {
           </span>
           <span className="num-xl" style={{ fontSize: '28px', color: 'var(--on-ink-muted)' }}>/{items.length}</span>
         </div>
-        <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 600, paddingBottom: '8px' }}>รายการส่งแล้ว</div>
+        <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 600, paddingBottom: '8px' }}>รายการที่ลงทะเบียนแล้ว</div>
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -114,7 +114,7 @@ export const ProgressStats = () => {
           })}
         </div>
         <div className="legend">
-          <span><i className="seg-submitted" />ส่งแล้ว {counts.submitted}</span>
+          <span><i className="seg-submitted" />ลงทะเบียนแล้ว {counts.submitted}</span>
           <span><i className="seg-draft" />ฉบับร่าง {counts.draft}</span>
           <span><i className="seg-not_started" />ยังไม่เริ่ม {counts.not_started}</span>
         </div>
@@ -134,7 +134,7 @@ export const ProgressStats = () => {
         ) : (
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: 'var(--fs-lg)', fontWeight: 600 }}>
             <CheckCircle size={24} weight="fill" color="var(--blue)" />
-            ส่งผลงานครบทุกรายการแล้ว
+            ลงทะเบียนครบทุกรายการแล้ว
           </div>
         )}
       </div>

@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { getTrack, defaultRole, usesLeader } from '../data/tracks';
 import { DEPT_BY_UNIVERSITY, departmentForUniversity } from '../data/referenceData';
 import { generateId } from '../utils/formatters';
+import { canEditWorkAfterSubmit, showsWorkInfo } from '../utils/workInfo';
 import { api, ApiError, onUnauthenticated, uploadFile } from '../api';
 import { createAutosaver, entryData } from '../utils/autosave';
 import confetti from 'canvas-confetti';
@@ -59,6 +60,9 @@ export const PortalProvider = ({ children }) => {
 
   // { [entryKey]: Entry } as returned by the API
   const [submissions, setSubmissions] = useState({});
+
+  // Work info switch, set by an admin: { open, deadline }
+  const [workInfo, setWorkInfo] = useState({ open: false });
 
   const [toast, setToast] = useState(null);
   const [toastUndo, setToastUndo] = useState(null);
@@ -121,10 +125,12 @@ export const PortalProvider = ({ children }) => {
     setSubmissions(prev => ({ ...prev, [key]: entry }));
   };
 
-  // 423 has no entry in its body: reload the list and take that entry
+  // 423 has no entry in its body: reload the list and take that entry.
+  // The admin may also have just switched work info off, so take that too.
   const refreshEntry = async (key) => {
     try {
-      const { submissions: all } = await api.get('/submissions');
+      const { submissions: all, workInfo: wi } = await api.get('/submissions');
+      if (wi) setWorkInfo(wi);
       if (all[key]) replaceEntry(key, all[key]);
     } catch {
       // the next action will show the error
@@ -179,14 +185,15 @@ export const PortalProvider = ({ children }) => {
       showToast('ข้อมูลถูกแก้ไขจากที่อื่น ระบบโหลดข้อมูลล่าสุดให้แล้ว');
       return;
     }
-    if (err.code === 'locked') {
+    if (err.code === 'locked' || err.code === 'work_closed') {
       refreshEntry(key);
       setSaveState('idle');
     }
     showToast(err.message); // deadline_passed, locked, network, server_error …
   };
 
-  const startSession = (u, subs) => {
+  const startSession = (u, subs, wi) => {
+    setWorkInfo(wi || { open: false });
     autosaver.reset();
     Object.entries(subs || {}).forEach(([key, e]) => autosaver.setBaseline(key, entryData(e), e.version));
     setSubmissions(subs || {});
@@ -205,7 +212,7 @@ export const PortalProvider = ({ children }) => {
   useEffect(() => {
     let cancelled = false;
     api.get('/me')
-      .then(({ user: u, submissions: subs }) => { if (!cancelled) startSession(u, subs); })
+      .then(({ user: u, submissions: subs, workInfo: wi }) => { if (!cancelled) startSession(u, subs, wi); })
       .catch((err) => { if (!cancelled && err.status !== 401) showToast(err.message); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
@@ -228,10 +235,10 @@ export const PortalProvider = ({ children }) => {
   useEffect(() => {
     if (!user || user.role !== 'coordinator') return;
     Object.entries(submissions).forEach(([key, sub]) => {
-      if (sub.status === 'submitted') return;
+      if (sub.status === 'submitted' && !canEditWorkAfterSubmit(getTrack(key), sub.status, workInfo)) return;
       autosaver.schedule(key, entryData(sub));
     });
-  }, [submissions, user, autosaver]);
+  }, [submissions, user, autosaver, workInfo]);
 
   // Warn before closing the tab with unsaved changes
   useEffect(() => {
@@ -252,8 +259,8 @@ export const PortalProvider = ({ children }) => {
       return { success: false, error: 'กรุณากรอกชื่อผู้ใช้และรหัสผ่าน' };
     }
     try {
-      const { user: u, submissions: subs } = await api.post('/login', { username: cleanUser, password });
-      startSession(u, subs);
+      const { user: u, submissions: subs, workInfo: wi } = await api.post('/login', { username: cleanUser, password });
+      startSession(u, subs, wi);
       showToast(`ยินดีต้อนรับ คุณ${u.name}`);
       return { success: true, user: u };
     } catch (err) {
@@ -444,13 +451,13 @@ export const PortalProvider = ({ children }) => {
   // Draft & Submit
   const saveDraft = async (trackId) => {
     const sub = submissions[trackId];
-    if (getTrack(trackId).needsWorkInfo && !(sub.projectName || '').trim()) {
+    if (showsWorkInfo(getTrack(trackId), workInfo) && !(sub.projectName || '').trim()) {
       return { success: false, field: 'projectName', error: 'กรุณาตั้งชื่อผลงานก่อนบันทึกฉบับร่าง' };
     }
     autosaver.schedule(trackId, entryData(sub));
     try {
       await autosaver.flush(trackId, { force: true });
-      showToast('บันทึกฉบับร่างเรียบร้อยแล้ว');
+      showToast(sub.status === 'submitted' ? 'บันทึกข้อมูลผลงานเรียบร้อยแล้ว' : 'บันทึกฉบับร่างเรียบร้อยแล้ว');
       return { success: true };
     } catch (err) {
       return { success: false, error: err.message }; // the toast came from onError
@@ -469,7 +476,7 @@ export const PortalProvider = ({ children }) => {
         return { success: false, error: err.message, failed: err.extra.failed || [] };
       }
       if (err instanceof ApiError && err.code === 'locked') refreshEntry(trackId);
-      return { success: false, error: err.message || 'ส่งผลงานไม่สำเร็จ กรุณาลองใหม่', failed: [] };
+      return { success: false, error: err.message || 'ลงทะเบียนไม่สำเร็จ กรุณาลองใหม่', failed: [] };
     }
   };
 
@@ -492,6 +499,7 @@ export const PortalProvider = ({ children }) => {
         setActiveTrackId,
         openTrack,
         submissions,
+        workInfo,
         updateSubmission,
         updateField,
         updateLink,

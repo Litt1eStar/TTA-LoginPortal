@@ -38,9 +38,9 @@ export const HistoryView = () => {
         <div>
           <div className="page-kicker">
             <ClockCounterClockwise size={18} weight="bold" />
-            <span>ประวัติการส่ง</span>
+            <span>ประวัติการลงทะเบียน</span>
           </div>
-          <h1 className="page-title">ประวัติการส่งผลงาน</h1>
+          <h1 className="page-title">ประวัติการลงทะเบียน</h1>
           <p style={{ fontSize: '15px', color: '#4F5366', marginTop: '4px' }}>
             สถาบัน: <strong>{user?.university}</strong> · บัญชีผู้ประสานงาน: <strong>{user?.name}</strong>
           </p>

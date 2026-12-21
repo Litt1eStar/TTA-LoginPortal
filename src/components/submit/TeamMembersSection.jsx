@@ -4,7 +4,7 @@ import { usePortal } from '../../context/PortalContext';
 import { SectionNum } from './SectionNum';
 import { MemberModal } from './MemberModal';
 import { initials } from '../../utils/formatters';
-import { getTrack, trackRoles, defaultRole, hasMultipleRoles, personLabel as trackPersonLabel } from '../../data/tracks';
+import { getTrack, trackRoles, defaultRole, hasMultipleRoles, competitionLabel, personLabel as trackPersonLabel } from '../../data/tracks';
 import { Plus, PencilSimple, Trash, WarningCircle } from '@phosphor-icons/react';
 
 const fullTitleName = (m) => [m.title, m.fullName].filter(Boolean).join(' ');
@@ -80,7 +80,8 @@ export const TeamMembersSection = ({ trackId, isLocked, error, number, done }) =
   // Second line under a name: department · student ID · year (missing info shown in red)
   const metaLine = (m) => [
     !isParticipants && (m.dept || missing('nodept', 'ยังไม่ระบุหน่วยงาน')),
-    !m.photo?.dataUrl && missing('nophoto', 'ยังไม่มีรูปถ่าย'),
+    track.picksCompetition && (competitionLabel(m.competition) || missing('nocomp', 'ยังไม่เลือกประเภทการแข่งขัน')),
+    !track.noPhoto && !m.photo?.dataUrl && missing('nophoto', 'ยังไม่มีรูปถ่าย'),
     !isParticipants && m.studentId,
     !isParticipants && m.year ? `ปี ${m.year}` : ''
   ].filter(Boolean).reduce((acc, part, i) => (i === 0 ? [part] : [...acc, ' · ', part]), []);
@@ -119,7 +120,9 @@ export const TeamMembersSection = ({ trackId, isLocked, error, number, done }) =
           </h3>
           <p className="section-desc">
             {isParticipants ? (
-              `${personLabel} ${maxCompetitors > 1 ? `1-${maxCompetitors}` : '1'} คน ทุกคนต้องมีรูปถ่าย`
+              track.picksCompetition
+                ? `เพิ่ม${personLabel}ได้ประเภทการแข่งขันละ 1 คน`
+                : `${personLabel} ${maxCompetitors > 1 ? `1-${maxCompetitors}` : '1'} คน ทุกคนต้องมีรูปถ่าย`
             ) : (
               <>
                 อาจารย์ผู้ควบคุมทีม {advisorLimit > 1 ? `1-${advisorLimit}` : '1'} ท่าน

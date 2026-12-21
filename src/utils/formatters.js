@@ -54,7 +54,7 @@ export const initials = (name) => {
 export const statusMeta = (status, daysLeft) => {
   if (status === 'submitted') {
     return {
-      label: 'ส่งแล้ว',
+      label: 'ลงทะเบียนแล้ว',
       badgeBg: 'rgba(42, 159, 247, 0.12)',
       badgeColor: '#0A65B0',
       badgeBorder: '1px solid rgba(42, 159, 247, 0.3)',

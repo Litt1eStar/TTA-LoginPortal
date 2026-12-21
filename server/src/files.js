@@ -8,7 +8,9 @@ import { tx } from './db.js';
 import { fileTypeFromFile } from 'file-type';
 import { httpError } from './errors.js';
 import { isValidEntryKey, getEntryRow, ensureRows, nowSec, assertBeforeDeadline } from './entries.js';
-import { ALLOWED_EXTENSIONS } from '../../src/data/tracks.js';
+import { ALLOWED_EXTENSIONS, getTrack } from '../../src/data/tracks.js';
+import { canEditWorkAfterSubmit } from '../../src/utils/workInfo.js';
+import { getWorkInfo } from './workInfo.js';
 import { writeAuditLog } from './audit.js';
 
 export const MAX_FILES_PER_ENTRY = 40;
@@ -50,8 +52,19 @@ export function writableEntry(db, config, universityId, key) {
   assertBeforeDeadline(config);
   ensureRows(db, universityId);
   const row = getEntryRow(db, universityId, key);
-  if (row.status === 2) throw httpError(423, 'locked', 'ส่งผลงานแล้ว แก้ไขไม่ได้');
+  if (row.status === 2) throw httpError(423, 'locked');
   return row;
+}
+
+// The clip video is work info: it needs the admin's switch, and a registered team may still change it.
+export function writableWorkEntry(db, config, universityId, key) {
+  if (!isValidEntryKey(key)) throw badRequest();
+  const workInfo = getWorkInfo(db, config);
+  ensureRows(db, universityId);
+  const row = getEntryRow(db, universityId, key);
+  if (canEditWorkAfterSubmit(getTrack(key), row.status === 2 ? 'submitted' : '', workInfo)) return row;
+  if (row.status !== 2 && !workInfo.open) throw httpError(403, 'work_closed');
+  return writableEntry(db, config, universityId, key);
 }
 
 // Move a temp file to its final path. If another upload won the race to the same
@@ -172,7 +185,7 @@ export default async function filesRoutes(app, { db, config }) {
         await storeBlob(tmpPath, sha256);
         const lastInsertRowid = tx(db, () => {
           const cur = getEntryRow(db, universityId, key);
-          if (cur.status === 2) throw httpError(423, 'locked', 'ส่งผลงานแล้ว แก้ไขไม่ได้');
+          if (cur.status === 2) throw httpError(423, 'locked');
           const { n: count } = db.prepare('SELECT COUNT(*) AS n FROM files WHERE university_id = ? AND entry_key = ?')
             .get(universityId, key);
           if (count >= MAX_FILES_PER_ENTRY) throw badRequest(`แนบไฟล์ได้สูงสุด ${MAX_FILES_PER_ENTRY} ไฟล์ต่อรายการ`);

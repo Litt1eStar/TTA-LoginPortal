@@ -98,7 +98,7 @@ describe('admin members.zip', () => {
     const partDir = `${root}/${nn('participants')} ผู้เข้าร่วม`;
     expect(files.has(`${partDir}/ProfileImage_Kmutt_Student01.jpg`)).toBe(true);
     const partCsv = files.get(`${partDir}/รายชื่อสมาชิก.csv`).toString('utf8');
-    expect(partCsv).toContain(',ผู้เข้าร่วม,,ฉบับร่าง,ผู้เข้าร่วม,,');
+    expect(partCsv).toContain(',ผู้เข้าร่วม,,ฉบับร่าง,คณบดี,,');
   });
 
   it('uses Advisor01 fallback, skips empty entries and lists missing photos', async () => {

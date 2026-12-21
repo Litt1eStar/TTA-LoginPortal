@@ -4,6 +4,7 @@ import { fakeGoogle, connectDrive, GOOGLE_ENV, GOOD_CODE, FOLDER_MIME } from './
 import { getSetting } from '../src/settings.js';
 import { decrypt } from '../src/crypto.js';
 import { ROOT_FOLDER_NAME } from '../src/drive.js';
+import { setWorkInfoOpen } from '../src/workInfo.js';
 
 const MB = 1024 * 1024;
 const DOWN = 'Google Drive ขัดข้อง กรุณาลองใหม่';
@@ -16,6 +17,7 @@ async function setup({ hook, env = GOOGLE_ENV, connect = true } = {}) {
   google = fakeGoogle();
   const fetch = async (input, init = {}) => (hook && (await hook(new URL(String(input)), init))) || google.fetch(input, init);
   t = await makeTestApp(env, { googleFetch: fetch });
+  setWorkInfoOpen(t.db, true); // the clip video is work info
   kmutt = await loginAs(t.app, 'kmutt', 'pass-kmutt-1');
   if (connect) connectDrive(t.db, t.config);
 }

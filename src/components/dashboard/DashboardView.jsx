@@ -10,8 +10,8 @@ import { getTypeStatus } from '../../utils/entries';
 
 const FILTERS = [
   { id: 'all', label: 'ทั้งหมด', match: () => true },
-  { id: 'todo', label: 'ยังไม่ส่ง', match: (s) => s !== 'submitted' },
-  { id: 'done', label: 'ส่งแล้ว', match: (s) => s === 'submitted' }
+  { id: 'todo', label: 'ยังไม่ลงทะเบียน', match: (s) => s !== 'submitted' },
+  { id: 'done', label: 'ลงทะเบียนแล้ว', match: (s) => s === 'submitted' }
 ];
 
 export const DashboardView = () => {
@@ -82,7 +82,7 @@ export const DashboardView = () => {
             </div>
           ) : (
             <div className="dropzone" style={{ padding: '40px' }}>
-              {filterSwap.displayed === 'done' ? 'ยังไม่มีประเภทที่ส่งแล้ว' : 'ส่งครบทุกประเภทแล้ว'}
+              {filterSwap.displayed === 'done' ? 'ยังไม่มีประเภทที่ลงทะเบียนแล้ว' : 'ลงทะเบียนครบทุกประเภทแล้ว'}
             </div>
           )}
         </div>

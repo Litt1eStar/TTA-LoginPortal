@@ -43,9 +43,9 @@ const ICON_MAP = {
 
 // Colours per status: accent bar, icon tile and badge
 const STATUS = {
-  submitted: { label: 'ส่งแล้ว', accent: 'var(--blue)', tileBg: 'var(--blue-bg)', tileFg: 'var(--blue-text)', badge: 'badge-blue', action: 'ดูข้อมูล' },
+  submitted: { label: 'ลงทะเบียนแล้ว', accent: 'var(--blue)', tileBg: 'var(--blue-bg)', tileFg: 'var(--blue-text)', badge: 'badge-blue', action: 'ดูข้อมูล' },
   draft: { label: 'ฉบับร่าง', accent: 'var(--yellow)', tileBg: 'var(--yellow-bg)', tileFg: '#B07A00', badge: 'badge-yellow', action: 'ทำต่อ' },
-  not_started: { label: 'ยังไม่เริ่ม', accent: '#D5D7E0', tileBg: 'var(--primary-subtle)', tileFg: 'var(--primary)', badge: '', action: 'เริ่มส่ง' }
+  not_started: { label: 'ยังไม่เริ่ม', accent: '#D5D7E0', tileBg: 'var(--primary-subtle)', tileFg: 'var(--primary)', badge: '', action: 'เริ่มลงทะเบียน' }
 };
 
 // One card per top-level type (8). A type with sub-types (การแข่งขันศิลปวัฒนธรรม)
@@ -77,18 +77,18 @@ export const TrackCard = ({ type, index = 0 }) => {
   let footnote;
   if (multi) {
     const sent = type.tracks.filter(t => getTrackStatus(t, submissions) === 'submitted').length;
-    summary = `${type.tracks.length} ประเภทย่อย · ส่งแล้ว ${sent}`;
+    summary = `${type.tracks.length} ประเภทย่อย · ลงทะเบียนแล้ว ${sent}`;
     footnote = type.tracks.map(t => t.th).join(', ');
   } else if (isGrouped(track)) {
     // Theory / practice: every กลุ่มสาขาวิชา is a sub-type (same wording as the culture card)
     const sent = entries.filter(e => e.sub.status === 'submitted').length;
-    summary = `${entries.length} กลุ่มสาขาวิชา · ส่งแล้ว ${sent}`;
+    summary = `${entries.length} กลุ่มสาขาวิชา · ลงทะเบียนแล้ว ${sent}`;
     footnote = entries.map(e => groupShortName(e.group)).join(', ');
   } else {
     const sub = entries[0].sub;
     summary = submissionSummary(track, sub);
     footnote = sub.status === 'submitted' && sub.submittedAt
-      ? `ส่งเมื่อ ${fmtDateTime(sub.submittedAt)}`
+      ? `ลงทะเบียนเมื่อ ${fmtDateTime(sub.submittedAt)}`
       : sub.status === 'draft' && sub.draftAt
         ? `บันทึกล่าสุด ${fmtDateTime(sub.draftAt)}`
         : 'ยังไม่มีข้อมูล';

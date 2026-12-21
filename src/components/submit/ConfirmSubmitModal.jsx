@@ -1,5 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { defaultRole, hasMultipleRoles, personLabel as trackPersonLabel } from '../../data/tracks';
+import { competitionLabel } from '../../data/tracks';
+import { showsWorkInfo } from '../../utils/workInfo';
+import { usePortal } from '../../context/PortalContext';
 import { WarningCircle, X, Check, LockSimple } from '@phosphor-icons/react';
 
 const SummaryItem = ({ label, children, wide }) => (
@@ -11,6 +14,7 @@ const SummaryItem = ({ label, children, wide }) => (
 
 // onConfirm: async () => { success, error?, failed?: [{ key, label, error }] }
 export const ConfirmSubmitModal = ({ isOpen, onClose, onConfirm, track, submission }) => {
+  const { workInfo } = usePortal();
   const [acknowledged, setAcknowledged] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -35,12 +39,12 @@ export const ConfirmSubmitModal = ({ isOpen, onClose, onConfirm, track, submissi
     const res = await onConfirm();
     if (!res?.success) {
       setSubmitting(false);
-      setError(res?.error || 'ส่งผลงานไม่สำเร็จ กรุณาลองใหม่');
+      setError(res?.error || 'ลงทะเบียนไม่สำเร็จ กรุณาลองใหม่');
       setFailed(res?.failed || []);
     }
   };
 
-  const showWorkInfo = !!track?.needsWorkInfo;
+  const showWorkInfo = showsWorkInfo(track, workInfo);
   const isParticipants = !!track?.participantsOnly;
   const showAdvisors = (track?.advisorCount ?? 1) > 0;
   const nameOf = (m) => [m.title, m.fullName].filter(Boolean).join(' ');
@@ -67,7 +71,7 @@ export const ConfirmSubmitModal = ({ isOpen, onClose, onConfirm, track, submissi
               <LockSimple size={22} weight="fill" />
             </div>
             <div>
-              <h3 className="modal-title">ยืนยันการส่งผลงาน</h3>
+              <h3 className="modal-title">ยืนยันการลงทะเบียน</h3>
               <p style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)' }}>{track?.full}</p>
             </div>
           </div>
@@ -120,7 +124,9 @@ export const ConfirmSubmitModal = ({ isOpen, onClose, onConfirm, track, submissi
                 {students.map(m => (
                   <li key={m.id}>
                     {nameOf(m)}
-                    {!isParticipants || hasMultipleRoles(track) ? ` (${m.role || defaultRole(track)})` : ''}
+                    {track?.picksCompetition
+                      ? ` (${competitionLabel(m.competition)})`
+                      : !isParticipants || hasMultipleRoles(track) ? ` (${m.role || defaultRole(track)})` : ''}
                   </li>
                 ))}
               </ul>
@@ -133,7 +139,7 @@ export const ConfirmSubmitModal = ({ isOpen, onClose, onConfirm, track, submissi
                   {!submission.video && !submission.links?.video && <li>-</li>}
                 </ul>
               </SummaryItem>
-              : <SummaryItem label="รูปถ่าย">
+              : !track?.noPhoto && <SummaryItem label="รูปถ่าย">
                 {(submission.members || []).filter(m => m.photo?.dataUrl).length}/{(submission.members || []).length} คน
               </SummaryItem>}
             {submission.subjectGroup && (
@@ -168,7 +174,7 @@ export const ConfirmSubmitModal = ({ isOpen, onClose, onConfirm, track, submissi
           <button type="button" className="btn" onClick={onClose} disabled={submitting}>กลับไปตรวจสอบ</button>
           <button type="button" className="btn btn-primary" onClick={handleConfirm} disabled={!acknowledged || submitting}>
             <Check size={18} weight="bold" />
-            <span>{submitting ? 'กำลังส่ง…' : 'ยืนยันส่งผลงาน'}</span>
+            <span>{submitting ? 'กำลังลงทะเบียน…' : 'ยืนยันลงทะเบียน'}</span>
           </button>
         </div>
       </div>

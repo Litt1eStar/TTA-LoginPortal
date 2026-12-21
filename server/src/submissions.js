@@ -1,7 +1,10 @@
 import { httpError } from './errors.js';
-import { isValidEntryKey, listEntries, saveDraft, submitEntry, assertBeforeDeadline, getEntryRow, rowToEntry, blankData } from './entries.js';
+import { isValidEntryKey, listEntries, saveDraft, saveWorkInfo, submitEntry, assertBeforeDeadline, getEntryRow, rowToEntry, blankData } from './entries.js';
 import { sweepOrphanBlobs } from './files.js';
 import { writeAuditLog, diffEntryData, summarizeDraftDiff } from './audit.js';
+import { getWorkInfo } from './workInfo.js';
+import { getTrack } from '../../src/data/tracks.js';
+import { canEditWorkAfterSubmit } from '../../src/utils/workInfo.js';
 import path from 'node:path';
 
 const keyParams = {
@@ -30,7 +33,7 @@ export default async function submissionsPlugin(app, { db, config, drive }) {
   };
 
   app.get('/api/submissions', { preHandler: app.requireCoordinator }, async (request) => {
-    return { submissions: listEntries(db, request.user.universityId) };
+    return { submissions: listEntries(db, request.user.universityId), workInfo: getWorkInfo(db, config) };
   });
 
   app.put('/api/submissions/:key', {
@@ -51,10 +54,12 @@ export default async function submissionsPlugin(app, { db, config, drive }) {
     const beforeEntry = prevRow ? rowToEntry(prevRow) : blankData(key);
     const prevStatus = prevRow?.status ?? 0;
 
+    const workOnly = canEditWorkAfterSubmit(getTrack(key), beforeEntry.status, getWorkInfo(db, config));
+
     let entry;
     try {
-      assertBeforeDeadline(config);
-      entry = saveDraft(db, request.user.universityId, key, data, version);
+      if (!workOnly) assertBeforeDeadline(config);
+      entry = (workOnly ? saveWorkInfo : saveDraft)(db, request.user.universityId, key, data, version);
     } catch (err) {
       writeAuditLog(db, {
         request,
@@ -76,9 +81,9 @@ export default async function submissionsPlugin(app, { db, config, drive }) {
     if (prevStatus === 0 || diff.hasChanges) {
       writeAuditLog(db, {
         request,
-        action: 'submission.save_draft',
+        action: workOnly ? 'submission.save_work' : 'submission.save_draft',
         entryKey: key,
-        summary: summarizeDraftDiff(key, diff, prevStatus),
+        summary: workOnly ? `บันทึกข้อมูลผลงาน ${key} หลังลงทะเบียน` : summarizeDraftDiff(key, diff, prevStatus),
         details: {
           versionBefore: version,
           versionAfter: entry.version,
@@ -119,7 +124,7 @@ export default async function submissionsPlugin(app, { db, config, drive }) {
     let entry;
     try {
       assertBeforeDeadline(config);
-      entry = submitEntry(db, request.user.universityId, key);
+      entry = submitEntry(db, request.user.universityId, key, { workOpen: getWorkInfo(db, config).open });
     } catch (err) {
       writeAuditLog(db, {
         request,
