@@ -126,6 +126,9 @@ export const TRACKS = [
     roles: [
       { name: 'คณบดี', max: 10 },
       { name: 'รองคณบดี', max: 10 },
+      { name: 'ผู้ช่วยคณบดี', max: 10 },
+      { name: 'หัวหน้าสาขาวิชา/ภาควิชา/แผนกวิชา', max: 10 },
+      { name: 'อาจารย์', max: 10 },
       { name: 'ผู้ประสานงาน/เจ้าหน้าที่', max: 10 }
     ],
     usesLeader: false,
