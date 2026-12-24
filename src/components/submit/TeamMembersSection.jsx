@@ -5,11 +5,11 @@ import { SectionNum } from './SectionNum';
 import { MemberModal } from './MemberModal';
 import { initials } from '../../utils/formatters';
 import { getTrack, trackRoles, defaultRole, hasMultipleRoles, competitionLabel, personLabel as trackPersonLabel } from '../../data/tracks';
-import { Plus, PencilSimple, Trash, WarningCircle } from '@phosphor-icons/react';
+import { Plus, PencilSimple, Trash, WarningCircle, Prohibit } from '@phosphor-icons/react';
 
 const fullTitleName = (m) => [m.title, m.fullName].filter(Boolean).join(' ');
 
-export const TeamMembersSection = ({ trackId, isLocked, error, number, done }) => {
+export const TeamMembersSection = ({ trackId, isLocked, error, number, done, onDecline }) => {
   const { submissions, removeMember } = usePortal();
   const sub = submissions[trackId] || { members: [] };
 
@@ -147,6 +147,12 @@ export const TeamMembersSection = ({ trackId, isLocked, error, number, done }) =
               <button type="button" className="btn btn-blue" onClick={() => openAdd('student')}>
                 <Plus size={16} weight="bold" />
                 <span>เพิ่ม{personLabel}</span>
+              </button>
+            )}
+            {onDecline && (
+              <button type="button" className="btn" onClick={onDecline}>
+                <Prohibit size={16} weight="bold" />
+                <span>ไม่ประสงค์เข้าร่วมการแข่งขัน</span>
               </button>
             )}
           </div>

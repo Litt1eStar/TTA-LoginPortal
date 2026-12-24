@@ -7,6 +7,7 @@ import {
   LockSimple,
   PencilSimple,
   CircleDashed,
+  Prohibit,
   CaretLeft,
   CaretRight,
   ListBullets
@@ -202,6 +203,8 @@ export const TrackSelector = () => {
                 <span>{type.label}</span>
                 {isSubmitted ? (
                   <LockSimple size={15} weight="bold" color={isActive ? '#FFFFFF' : '#0A65B0'} aria-label="ลงทะเบียนแล้ว" />
+                ) : status === 'declined' ? (
+                  <Prohibit size={15} weight="bold" color={isActive ? '#FFFFFF' : '#5B5F70'} aria-label="ไม่เข้าร่วม" />
                 ) : isDraft ? (
                   <PencilSimple size={15} weight="bold" color={isActive ? '#FFFFFF' : '#B07A00'} aria-label="ฉบับร่าง" />
                 ) : (

@@ -6,11 +6,11 @@ import { CountdownTimer } from './CountdownTimer';
 import { ProgressStats } from './ProgressStats';
 import { TrackCard } from './TrackCard';
 import { TYPES } from '../../data/tracks';
-import { getTypeStatus } from '../../utils/entries';
+import { getTypeStatus, isResolved } from '../../utils/entries';
 
 const FILTERS = [
   { id: 'all', label: 'ทั้งหมด', match: () => true },
-  { id: 'todo', label: 'ยังไม่ลงทะเบียน', match: (s) => s !== 'submitted' },
+  { id: 'todo', label: 'ยังไม่ลงทะเบียน', match: (s) => !isResolved(s) },
   { id: 'done', label: 'ลงทะเบียนแล้ว', match: (s) => s === 'submitted' }
 ];
 
@@ -82,7 +82,7 @@ export const DashboardView = () => {
             </div>
           ) : (
             <div className="dropzone" style={{ padding: '40px' }}>
-              {filterSwap.displayed === 'done' ? 'ยังไม่มีประเภทที่ลงทะเบียนแล้ว' : 'ลงทะเบียนครบทุกประเภทแล้ว'}
+              {filterSwap.displayed === 'done' ? 'ยังไม่มีประเภทที่ลงทะเบียนแล้ว' : 'ดำเนินการครบทุกประเภทแล้ว'}
             </div>
           )}
         </div>

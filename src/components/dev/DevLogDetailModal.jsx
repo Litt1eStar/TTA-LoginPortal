@@ -13,6 +13,8 @@ export const ACTION_LABELS = {
   'submission.save_draft': 'บันทึกฉบับร่าง',
   'submission.save_failed': 'บันทึกฉบับร่างไม่สำเร็จ',
   'submission.submit': 'ยืนยันลงทะเบียน',
+  'submission.decline': 'แจ้งไม่เข้าร่วมการแข่งขัน',
+  'submission.decline_failed': 'แจ้งไม่เข้าร่วมไม่สำเร็จ',
   'submission.save_work': 'บันทึกข้อมูลผลงาน',
   'admin.work_info': 'เปิด/ปิดรับข้อมูลผลงาน',
   'submission.submit_failed': 'ส่งผลงานไม่สำเร็จ',

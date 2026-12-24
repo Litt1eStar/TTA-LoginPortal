@@ -1,4 +1,4 @@
-import { TRACKS, getTrack, entryKey, parseEntryKey, isGrouped, trackRoles, defaultRole, usesLeader, competitionLabel } from '../../src/data/tracks.js';
+import { TRACKS, getTrack, entryKey, parseEntryKey, isGrouped, trackRoles, defaultRole, usesLeader, competitionLabel, canDecline } from '../../src/data/tracks.js';
 import { DEPT_BY_UNIVERSITY, departmentForUniversity } from '../../src/data/referenceData.js';
 import { emptySubmission } from '../../src/data/seedData.js';
 import { tx } from './db.js';
@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import { getRequirements } from '../../src/utils/requirements.js';
 import { httpError } from './errors.js';
 
-const STATUS_NAMES = ['not_started', 'draft', 'submitted'];
+const STATUS_NAMES = ['not_started', 'draft', 'submitted', 'declined'];
 const LIMITS = { short: 50, name: 200, text: 2000, url: 500, id: 64 };
 const MAX_FILES = 20;
 
@@ -167,6 +167,7 @@ export function rowToEntry(row) {
     status: STATUS_NAMES[row.status],
     draftAt: iso(row.draft_at),
     submittedAt: iso(row.submitted_at),
+    declinedAt: iso(row.declined_at),
     hash: row.hash ?? null,
     version: row.version
   };
@@ -216,9 +217,15 @@ function loadRow(db, universityId, key) {
   return getEntryRow(db, universityId, key);
 }
 
+// Submitted and declined entries take no edits
+export function assertEditable(row) {
+  if (row.status === 2) throw httpError(423, 'locked');
+  if (row.status === 3) throw httpError(423, 'declined');
+}
+
 export function saveDraft(db, universityId, key, data, version) {
   const row = loadRow(db, universityId, key);
-  if (row.status === 2) throw httpError(423, 'locked');
+  assertEditable(row);
   if (row.version !== version) throw httpError(409, 'version_conflict', undefined, { entry: rowToEntry(row) });
   const uni = db.prepare('SELECT code FROM universities WHERE id = ?').get(universityId);
   const clean = sanitizeData(key, data, uni?.code ?? null);
@@ -227,11 +234,11 @@ export function saveDraft(db, universityId, key, data, version) {
   tx(db, () => {
     const res = db.prepare(`
       UPDATE submissions SET data = ?, status = 1, draft_at = ?, version = version + 1
-      WHERE university_id = ? AND entry_key = ? AND version = ? AND status <> 2`
+      WHERE university_id = ? AND entry_key = ? AND version = ? AND status IN (0, 1)`
     ).run(JSON.stringify(clean), nowSec(), universityId, key, version);
     if (res.changes !== 1) {
       const current = getEntryRow(db, universityId, key);
-      if (current.status === 2) throw httpError(423, 'locked');
+      assertEditable(current);
       throw httpError(409, 'version_conflict', undefined, { entry: rowToEntry(current) });
     }
     const existingPhotos = db.prepare('SELECT id FROM files WHERE university_id = ? AND entry_key = ? AND kind = 0').all(universityId, key);
@@ -279,7 +286,7 @@ export function saveWorkInfo(db, universityId, key, data, version) {
 
 export function submitEntry(db, universityId, key, { workOpen = false } = {}) {
   const row = loadRow(db, universityId, key);
-  if (row.status === 2) throw httpError(423, 'locked');
+  assertEditable(row);
   const entry = rowToEntry(row);
   const failed = getRequirements(getTrack(key), entry, { workOpen })
     .filter(r => !r.ok)
@@ -291,22 +298,37 @@ export function submitEntry(db, universityId, key, { workOpen = false } = {}) {
   const hash = crypto.randomBytes(6).toString('hex');
   const res = db.prepare(`
     UPDATE submissions SET status = 2, submitted_at = ?, hash = ?, version = version + 1
-    WHERE university_id = ? AND entry_key = ? AND status <> 2`
+    WHERE university_id = ? AND entry_key = ? AND status IN (0, 1)`
   ).run(nowSec(), hash, universityId, key);
   if (res.changes !== 1) throw httpError(423, 'locked');
   return rowToEntry(getEntryRow(db, universityId, key));
 }
 
-// Admin only: a submitted entry goes back to draft. The version is bumped so a coordinator tab
+// The university will not enter this competition. Only an admin can take it back
+// (unlockEntry), so what was typed so far is kept.
+export function declineEntry(db, universityId, key) {
+  if (!canDecline(getTrack(key))) throw httpError(400, 'bad_request');
+  assertEditable(loadRow(db, universityId, key));
+  db.prepare(`
+    UPDATE submissions SET status = 3, declined_at = ?, version = version + 1
+    WHERE university_id = ? AND entry_key = ? AND status IN (0, 1)`
+  ).run(nowSec(), universityId, key);
+  return rowToEntry(getEntryRow(db, universityId, key));
+}
+
+// Admin only: a submitted entry goes back to draft; a declined one to draft, or blank if nothing had been saved. The version is bumped so a coordinator tab
 // still holding the submitted copy reloads before it can save.
 export function unlockEntry(db, universityId, key) {
   ensureRows(db, universityId);
   const row = getEntryRow(db, universityId, key);
   if (!row) throw httpError(404, 'not_found');
-  if (row.status === 2) {
+  if (row.status === 2 || row.status === 3) {
     db.prepare(`
-      UPDATE submissions SET status = 1, submitted_at = NULL, hash = NULL, draft_at = ?, version = version + 1
-      WHERE university_id = ? AND entry_key = ? AND status = 2`
+      UPDATE submissions SET
+        status = CASE WHEN status = 3 AND draft_at IS NULL THEN 0 ELSE 1 END,
+        draft_at = CASE WHEN status = 3 THEN draft_at ELSE ? END,
+        submitted_at = NULL, declined_at = NULL, hash = NULL, version = version + 1
+      WHERE university_id = ? AND entry_key = ? AND status IN (2, 3)`
     ).run(nowSec(), universityId, key);
   }
   return rowToEntry(getEntryRow(db, universityId, key));

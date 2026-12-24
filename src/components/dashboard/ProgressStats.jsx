@@ -8,7 +8,7 @@ import { UNIVERSITIES } from '../../data/referenceData';
 import { useCountUp } from '../../hooks/useMotion';
 import { ArrowRight, CheckCircle } from '@phosphor-icons/react';
 
-const STATUS_LABEL = { submitted: 'ลงทะเบียนแล้ว', draft: 'ฉบับร่าง', not_started: 'ยังไม่เริ่ม' };
+const STATUS_LABEL = { submitted: 'ลงทะเบียนแล้ว', draft: 'ฉบับร่าง', not_started: 'ยังไม่เริ่ม', declined: 'ไม่เข้าร่วม' };
 
 // Bar clusters, in the organisers' order:
 // theory groups | practice groups | culture competitions | everything else
@@ -29,7 +29,7 @@ export const ProgressStats = () => {
   const [hover, setHover] = useState(null); // { item, pos }
 
   const items = getOverviewItems(submissions);
-  const counts = { submitted: 0, draft: 0, not_started: 0 };
+  const counts = { submitted: 0, draft: 0, not_started: 0, declined: 0 };
   items.forEach(it => { counts[it.status] += 1; });
 
   // Next = first draft (already started), otherwise first not-started item
@@ -117,6 +117,7 @@ export const ProgressStats = () => {
           <span><i className="seg-submitted" />ลงทะเบียนแล้ว {counts.submitted}</span>
           <span><i className="seg-draft" />ฉบับร่าง {counts.draft}</span>
           <span><i className="seg-not_started" />ยังไม่เริ่ม {counts.not_started}</span>
+          {counts.declined > 0 && <span><i className="seg-declined" />ไม่เข้าร่วม {counts.declined}</span>}
         </div>
       </div>
 
@@ -134,7 +135,7 @@ export const ProgressStats = () => {
         ) : (
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: 'var(--fs-lg)', fontWeight: 600 }}>
             <CheckCircle size={24} weight="fill" color="var(--blue)" />
-            ลงทะเบียนครบทุกรายการแล้ว
+            {counts.declined > 0 ? 'ดำเนินการครบทุกรายการแล้ว' : 'ลงทะเบียนครบทุกรายการแล้ว'}
           </div>
         )}
       </div>

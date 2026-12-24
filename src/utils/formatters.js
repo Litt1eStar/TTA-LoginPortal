@@ -70,6 +70,15 @@ export const statusMeta = (status, daysLeft) => {
       dotColor: '#FFC525'
     };
   }
+  if (status === 'declined') {
+    return {
+      label: 'ไม่เข้าร่วม',
+      badgeBg: '#E9EAEF',
+      badgeColor: '#3A3D4B',
+      badgeBorder: '1px solid #CBCDD8',
+      dotColor: '#5B5F70'
+    };
+  }
   if (daysLeft != null && daysLeft <= 30 && daysLeft >= 0) {
     return {
       label: 'ใกล้ปิดรับ',

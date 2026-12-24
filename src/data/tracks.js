@@ -153,6 +153,8 @@ export const hasMultipleRoles = (track) => trackRoles(track).length > 1;
 export const personLabel = (track) =>
   track?.personLabel || (track?.participantsOnly ? 'ผู้เข้าร่วม' : 'ผู้แข่งขัน');
 export const usesLeader = (track) => !!track?.usesLeader;
+// A university can say it will not enter a competition; ผู้เข้าร่วม and อื่น ๆ are not competitions
+export const canDecline = (track) => !!track && !track.participantsOnly;
 
 // Second line under a category name: its parent group or Thai description
 export const trackSubtitle = (track) => track?.category || track?.desc || '';

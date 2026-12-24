@@ -184,6 +184,7 @@ button.adm-pulse-item:active { background: var(--color-none-bg); }
 .adm-cell--submitted { background: var(--color-done-bg); color: var(--color-done); border-color: var(--color-done-rule); }
 .adm-cell--draft { background: var(--color-draft-bg); color: var(--color-draft); border-color: var(--color-draft-rule); }
 .adm-cell--warn { background: var(--color-draft-bg); color: var(--color-draft); border-color: var(--color-draft-rule); }
+.adm-cell--declined { background: color-mix(in oklab, var(--color-ink-2) 28%, white); color: var(--color-ink); border-color: var(--color-ink-2); }
 .adm-cell--warn svg { color: var(--color-error); }
 @media (hover: hover) { .adm-cell:hover { border-color: var(--color-ink-2); } }
 .adm-cell:active { transform: translateY(1px); }

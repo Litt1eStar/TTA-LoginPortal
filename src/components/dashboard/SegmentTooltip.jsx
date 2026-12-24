@@ -1,15 +1,17 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { usePortal } from '../../context/PortalContext';
+import { isResolved } from '../../utils/entries';
 import { getRequirements } from '../../utils/requirements';
 import { trackSubtitle, personLabel as trackPersonLabel } from '../../data/tracks';
 import { fmtDateTime, daysUntil } from '../../utils/formatters';
-import { LockSimple, PencilSimple, CircleDashed, Receipt, Users, Images } from '@phosphor-icons/react';
+import { LockSimple, PencilSimple, CircleDashed, Prohibit, Receipt, Users, Images } from '@phosphor-icons/react';
 
 const STATUS = {
   submitted: { label: 'ลงทะเบียนแล้ว', badge: 'badge-blue', Icon: LockSimple },
   draft: { label: 'ฉบับร่าง', badge: 'badge-yellow', Icon: PencilSimple },
-  not_started: { label: 'ยังไม่เริ่ม', badge: '', Icon: CircleDashed }
+  not_started: { label: 'ยังไม่เริ่ม', badge: '', Icon: CircleDashed },
+  declined: { label: 'ไม่เข้าร่วม', badge: '', Icon: Prohibit }
 };
 
 const OFFSET = 14;
@@ -65,7 +67,7 @@ export const SegmentTooltip = ({ item, pos }) => {
       </div>
 
       {/* Checklist progress (not needed once locked) */}
-      {status !== 'submitted' && (
+      {!isResolved(status) && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
           <div className="seg-tip-row" style={{ justifyContent: 'space-between' }}>
             <span>ความพร้อมก่อนลงทะเบียน</span>
@@ -81,7 +83,7 @@ export const SegmentTooltip = ({ item, pos }) => {
       )}
 
       {/* Team */}
-      {members.length > 0 && (
+      {members.length > 0 && status !== 'declined' && (
         <div className="seg-tip-row">
           <Users size={15} weight="bold" color="var(--text-muted)" />
           <span>
@@ -109,13 +111,14 @@ export const SegmentTooltip = ({ item, pos }) => {
           </>
         )}
         {status === 'draft' && sub.draftAt && <span>บันทึกล่าสุด {fmtDateTime(sub.draftAt)}</span>}
-        {status !== 'submitted' && (
+        {status === 'declined' && <span>แจ้งเมื่อ {fmtDateTime(sub.declinedAt)}</span>}
+        {!isResolved(status) && (
           <span>{daysLeft >= 0 ? `เหลือ ${daysLeft} วันก่อนปิดรับลงทะเบียน` : 'ปิดรับลงทะเบียนแล้ว'}</span>
         )}
       </div>
 
       <div className="seg-tip-hint">
-        {status === 'submitted' ? 'คลิกเพื่อดูรายละเอียด' : status === 'draft' ? 'คลิกเพื่อทำต่อ' : 'คลิกเพื่อเริ่มลงทะเบียน'}
+        {isResolved(status) ? 'คลิกเพื่อดูรายละเอียด' : status === 'draft' ? 'คลิกเพื่อทำต่อ' : 'คลิกเพื่อเริ่มลงทะเบียน'}
       </div>
     </div>,
     document.body

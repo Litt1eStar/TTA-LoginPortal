@@ -10,7 +10,7 @@ import { getSetting } from './settings.js';
 import { writeAuditLog } from './audit.js';
 import { getWorkInfo, setWorkInfoOpen } from './workInfo.js';
 
-const STATUS_TH = { submitted: 'ส่งแล้ว', draft: 'ฉบับร่าง', not_started: 'ยังไม่เริ่ม' };
+const STATUS_TH = { submitted: 'ส่งแล้ว', draft: 'ฉบับร่าง', not_started: 'ยังไม่เริ่ม', declined: 'ไม่เข้าร่วม' };
 
 const MIME_EXT = {
   'image/webp': 'webp',
@@ -57,6 +57,10 @@ function checkKey(key) {
   if (!isValidEntryKey(key)) throw httpError(400, 'bad_request');
   return key;
 }
+
+// People typed in before the university declined are kept, but they are not taking part:
+// they stay out of the people list and every export
+const activeMembers = (entry) => (entry.status === 'declined' ? [] : entry.members || []);
 
 const entryLabels = (key) => {
   const track = getTrack(key);
@@ -173,7 +177,7 @@ export function collectMemberRows(db, config) {
     for (const key of allEntryKeys()) {
       const entry = entries[key];
       const drivePhotos = drivePhotoMapFor(db, uni.code, key);
-      for (const m of entry.members || []) rows.push(memberRow(uni, entry, key, m, config, drivePhotos));
+      for (const m of activeMembers(entry)) rows.push(memberRow(uni, entry, key, m, config, drivePhotos));
     }
   }
   return rows;
@@ -195,7 +199,7 @@ export function buildMembersZipPlan(db, config) {
     const uniName = uniLabel(uni.code);
     keys.forEach((key, idx) => {
       const entry = entries[key];
-      const members = entry.members || [];
+      const members = activeMembers(entry);
       if (!members.length) return;
       const track = getTrack(key);
       const { groupIdx } = parseEntryKey(key);
@@ -243,6 +247,7 @@ export function buildZipPlan(db, config, trackId) {
     const entries = listEntries(db, uni.id);
     for (const key of keys) {
       const entry = entries[key];
+      if (entry.status === 'declined') continue;
       const base = `${uni.code}/${key}`;
       const used = new Set();
 
@@ -287,7 +292,7 @@ export default async function adminPlugin(app, { db, config }) {
       summaries[uni.id] = {};
       for (const key of allEntryKeys()) {
         const e = list[key];
-        const listMembers = e.members || [];
+        const listMembers = activeMembers(e);
         const reqs = getRequirements(getTrack(key), e, { workOpen: workInfo.open });
         const failed = reqs.find(r => !r.ok);
         entries[uni.id][key] = { status: e.status, submittedAt: e.submittedAt };
@@ -345,6 +350,8 @@ export default async function adminPlugin(app, { db, config }) {
       details: {
         targetUniversityId: uni.id,
         targetUniversityCode: uni.code,
+        previousStatus: before?.status ?? null,
+        previousDeclinedAt: before?.declinedAt ?? null,
         previousHash: before?.hash ?? null,
         previousSubmittedAt: before?.submittedAt ?? null,
         versionAfter: entry.version

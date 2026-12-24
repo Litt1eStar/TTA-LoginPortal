@@ -7,7 +7,7 @@ import { pipeline } from 'node:stream/promises';
 import { tx } from './db.js';
 import { fileTypeFromFile } from 'file-type';
 import { httpError } from './errors.js';
-import { isValidEntryKey, getEntryRow, ensureRows, nowSec, assertBeforeDeadline } from './entries.js';
+import { isValidEntryKey, getEntryRow, ensureRows, nowSec, assertBeforeDeadline, assertEditable } from './entries.js';
 import { ALLOWED_EXTENSIONS, getTrack } from '../../src/data/tracks.js';
 import { canEditWorkAfterSubmit } from '../../src/utils/workInfo.js';
 import { getWorkInfo } from './workInfo.js';
@@ -52,7 +52,7 @@ export function writableEntry(db, config, universityId, key) {
   assertBeforeDeadline(config);
   ensureRows(db, universityId);
   const row = getEntryRow(db, universityId, key);
-  if (row.status === 2) throw httpError(423, 'locked');
+  assertEditable(row);
   return row;
 }
 
@@ -63,7 +63,7 @@ export function writableWorkEntry(db, config, universityId, key) {
   ensureRows(db, universityId);
   const row = getEntryRow(db, universityId, key);
   if (canEditWorkAfterSubmit(getTrack(key), row.status === 2 ? 'submitted' : '', workInfo)) return row;
-  if (row.status !== 2 && !workInfo.open) throw httpError(403, 'work_closed');
+  if (row.status < 2 && !workInfo.open) throw httpError(403, 'work_closed');
   return writableEntry(db, config, universityId, key);
 }
 
@@ -185,7 +185,7 @@ export default async function filesRoutes(app, { db, config }) {
         await storeBlob(tmpPath, sha256);
         const lastInsertRowid = tx(db, () => {
           const cur = getEntryRow(db, universityId, key);
-          if (cur.status === 2) throw httpError(423, 'locked');
+          assertEditable(cur);
           const { n: count } = db.prepare('SELECT COUNT(*) AS n FROM files WHERE university_id = ? AND entry_key = ?')
             .get(universityId, key);
           if (count >= MAX_FILES_PER_ENTRY) throw badRequest(`แนบไฟล์ได้สูงสุด ${MAX_FILES_PER_ENTRY} ไฟล์ต่อรายการ`);

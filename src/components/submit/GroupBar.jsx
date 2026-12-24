@@ -1,11 +1,12 @@
 import React from 'react';
 import { usePortal } from '../../context/PortalContext';
 import { entryKey, SUBJECT_GROUP_HINTS } from '../../data/tracks';
-import { LockSimple, PencilSimple, CircleDashed } from '@phosphor-icons/react';
+import { LockSimple, PencilSimple, CircleDashed, Prohibit } from '@phosphor-icons/react';
 
 const statusIcon = (status, active) => {
   const color = active ? '#FFFFFF' : undefined;
   if (status === 'submitted') return <LockSimple size={15} weight="bold" color={color || 'var(--blue-text)'} aria-label="ลงทะเบียนแล้ว" />;
+  if (status === 'declined') return <Prohibit size={15} weight="bold" color={color || '#5B5F70'} aria-label="ไม่เข้าร่วม" />;
   if (status === 'draft') return <PencilSimple size={15} weight="bold" color={color || '#B07A00'} aria-label="ฉบับร่าง" />;
   return <CircleDashed size={15} weight="bold" color={color || '#8A8D9C'} aria-label="ยังไม่เริ่ม" />;
 };

@@ -1,5 +1,5 @@
 import { httpError } from './errors.js';
-import { isValidEntryKey, listEntries, saveDraft, saveWorkInfo, submitEntry, assertBeforeDeadline, getEntryRow, rowToEntry, blankData } from './entries.js';
+import { isValidEntryKey, listEntries, saveDraft, saveWorkInfo, submitEntry, declineEntry, assertBeforeDeadline, getEntryRow, rowToEntry, blankData } from './entries.js';
 import { sweepOrphanBlobs } from './files.js';
 import { writeAuditLog, diffEntryData, summarizeDraftDiff } from './audit.js';
 import { getWorkInfo } from './workInfo.js';
@@ -158,6 +158,40 @@ export default async function submissionsPlugin(app, { db, config, drive }) {
       }
     });
     syncPhotos(request, key, entry);
+    return { entry };
+  });
+
+  // "ไม่ประสงค์เข้าร่วมการแข่งขัน": final for the university; the log is the evidence
+  app.post('/api/submissions/:key/decline', {
+    preHandler: app.requireCoordinator,
+    schema: { params: keyParams }
+  }, async (request) => {
+    const { key } = request.params;
+    checkKey(key);
+    let entry;
+    try {
+      assertBeforeDeadline(config);
+      entry = declineEntry(db, request.user.universityId, key);
+    } catch (err) {
+      const errorCode = err.code || 'server_error';
+      writeAuditLog(db, {
+        request,
+        action: 'submission.decline_failed',
+        entryKey: key,
+        status: 'error',
+        errorCode,
+        summary: `แจ้งไม่ประสงค์เข้าร่วมการแข่งขัน ${key} ไม่สำเร็จ (${errorCode})`,
+        details: { errorCode }
+      });
+      throw err;
+    }
+    writeAuditLog(db, {
+      request,
+      action: 'submission.decline',
+      entryKey: key,
+      summary: `แจ้งไม่ประสงค์เข้าร่วมการแข่งขัน ${key}`,
+      details: { version: entry.version, declinedAt: entry.declinedAt, memberCount: (entry.members || []).length }
+    });
     return { entry };
   });
 }

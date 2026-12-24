@@ -1,7 +1,7 @@
 // Per-entry debounced autosave. Pure: no React, no fetch.
 // save(key, data, version) -> Promise<entry with .version>
 
-const COMPUTED = ['status', 'draftAt', 'submittedAt', 'hash', 'version'];
+const COMPUTED = ['status', 'draftAt', 'submittedAt', 'declinedAt', 'hash', 'version'];
 
 // The part of an entry the server stores (PUT /submissions/:key { data }).
 // Work files still uploading or failed are local-only.

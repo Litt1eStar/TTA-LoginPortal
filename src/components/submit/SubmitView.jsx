@@ -3,8 +3,9 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { publicUrl, isSubmitUrl } from '../../utils/publicUrl';
 import { usePortal } from '../../context/PortalContext';
 import { useSwapTransition } from '../../hooks/useSwapTransition';
-import { TRACKS, isGrouped, entryKey, getTypeOfTrack, hasSubTypes } from '../../data/tracks';
+import { TRACKS, isGrouped, entryKey, getTypeOfTrack, hasSubTypes, canDecline } from '../../data/tracks';
 import { SubTypeBar } from './SubTypeBar';
+import { isResolved } from '../../utils/entries';
 import { deadlineState, fmtDate } from '../../utils/formatters';
 import { TrackSelector } from './TrackSelector';
 import { GroupBar } from './GroupBar';
@@ -15,11 +16,13 @@ import { VideoUploader } from './VideoUploader';
 import { SubmissionChecklist } from './SubmissionChecklist';
 import { MobileSubmitBar } from './MobileSubmitBar';
 import { ConfirmSubmitModal } from './ConfirmSubmitModal';
+import { DeclineModal } from './DeclineModal';
+import { DeclinedNotice } from './DeclinedNotice';
 import { SubmitCelebration } from './SubmitCelebration';
 import { getRequirements, getFormErrors } from '../../utils/requirements';
 import { showsWorkInfo, canEditWorkAfterSubmit } from '../../utils/workInfo';
 import { emptySubmission } from '../../data/seedData';
-import { LockSimple, CheckCircle, CalendarBlank } from '@phosphor-icons/react';
+import { LockSimple, CheckCircle, CalendarBlank, Prohibit } from '@phosphor-icons/react';
 
 const ALL_ENTRY_KEYS = TRACKS.flatMap(t =>
   isGrouped(t) ? t.subjectGroups.map((_, i) => entryKey(t.id, i)) : [t.id]
@@ -29,7 +32,7 @@ const ENTRY_ORDER = new Map(ALL_ENTRY_KEYS.map((k, idx) => [k, idx]));
 export const SubmitView = () => {
   const { trackId, groupIdx: groupParam } = useParams();
   const navigate = useNavigate();
-  const { activeTrackId, setActiveTrackId, submissions, workInfo, saveDraft, confirmSubmit, showToast } = usePortal();
+  const { activeTrackId, setActiveTrackId, submissions, workInfo, saveDraft, confirmSubmit, declineTrack, showToast } = usePortal();
 
   const validTrack = TRACKS.find(t => t.id === trackId);
   const liveTrack = validTrack || TRACKS.find(t => t.id === activeTrackId) || TRACKS[0];
@@ -86,6 +89,7 @@ export const SubmitView = () => {
 
   const [formErrors, setFormErrors] = useState({});
   const [confirmModalOpen, setConfirmModalOpen] = useState(false);
+  const [declineModalOpen, setDeclineModalOpen] = useState(false);
   const [celebration, setCelebration] = useState(null); // { track, groupName, hash, nextPath }
 
   // Errors belong to one entry; clear them when switching
@@ -94,6 +98,7 @@ export const SubmitView = () => {
   }, [entryId]);
 
   const isLocked = sub.status === 'submitted';
+  const isDeclined = sub.status === 'declined';
   const deadline = deadlineState(activeTrack.deadline);
   // Work info can stay editable after registration, while the admin has it open
   const canEditWork = canEditWorkAfterSubmit(activeTrack, sub.status, workInfo);
@@ -131,7 +136,7 @@ export const SubmitView = () => {
       const keys = isGrouped(t)
         ? t.subjectGroups.map((_, i) => ({ key: entryKey(t.id, i), path: `/submit/${t.id}/${i}` }))
         : [{ key: t.id, path: `/submit/${t.id}` }];
-      const hit = keys.find(k => k.key !== entryId && submissions[k.key]?.status !== 'submitted');
+      const hit = keys.find(k => k.key !== entryId && !isResolved(submissions[k.key]?.status));
       if (hit) return hit.path;
     }
     return null;
@@ -148,6 +153,16 @@ export const SubmitView = () => {
         hash: res.hash,
         nextPath: nextUnsubmittedPath()
       });
+    }
+    return res;
+  };
+
+  const handleDecline = async () => {
+    const res = await declineTrack(entryId);
+    if (res.success) {
+      setDeclineModalOpen(false);
+      setFormErrors({});
+      showToast('แจ้งไม่เข้าร่วมการแข่งขันเรียบร้อยแล้ว');
     }
     return res;
   };
@@ -169,7 +184,7 @@ export const SubmitView = () => {
   const innerClass = !isTypeTransition ? entrySwap.className : 'swap-stage';
 
   return (
-    <div className={`app-container${entryId && !isLocked ? ' has-submit-bar' : ''}`} style={{ padding: '28px 20px 80px', overflowX: 'clip' }}>
+    <div className={`app-container${entryId && !isLocked && !isDeclined ? ' has-submit-bar' : ''}`} style={{ padding: '28px 20px 80px', overflowX: 'clip' }}>
       <TrackSelector />
 
       <div
@@ -223,7 +238,12 @@ export const SubmitView = () => {
 
           {entryId && (
             <div className="submit-head-meta" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '8px' }}>
-              {isLocked ? (
+              {isDeclined ? (
+                <span className="badge" style={{ fontSize: '15px', padding: '8px 16px', background: '#E9EAEF', color: '#3A3D4B' }}>
+                  <Prohibit size={16} weight="bold" />
+                  ไม่เข้าร่วมการแข่งขัน
+                </span>
+              ) : isLocked ? (
                 <span className="badge" style={{ fontSize: '15px', padding: '8px 16px', background: 'var(--blue-bg)', color: 'var(--blue-text)' }}>
                   <LockSimple size={16} weight="bold" />
                   {canEditWork ? 'ลงทะเบียนแล้ว' : 'ลงทะเบียนแล้ว แก้ไขไม่ได้'}
@@ -278,13 +298,20 @@ export const SubmitView = () => {
               </div>
             )}
 
-            {!isLocked && deadline.closed && (
+            {!isLocked && !isDeclined && deadline.closed && (
               <div className="alert alert-error" style={{ marginBottom: '24px' }}>
                 <LockSimple size={20} weight="fill" />
                 <span>ประเภทนี้ปิดรับลงทะเบียนแล้ว หากมีข้อสงสัยกรุณาติดต่อกองอำนวยการ</span>
               </div>
             )}
 
+            {isDeclined ? (
+              <DeclinedNotice
+                name={groupName ? `${activeTrack.full} · ${groupName}` : activeTrack.full}
+                declinedAt={sub.declinedAt}
+              />
+            ) : (
+            <>
             <div className="submit-grid">
               {/* Form sections */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', minWidth: 0 }}>
@@ -294,6 +321,7 @@ export const SubmitView = () => {
                   error={formErrors.team}
                   number={next()}
                   done={done('team')}
+                  onDecline={canDecline(activeTrack) && !isLocked && !deadline.closed ? () => setDeclineModalOpen(true) : null}
                 />
 
                 {/* Project info, links and video: video clip only, while an admin has it open */}
@@ -341,6 +369,16 @@ export const SubmitView = () => {
               isLocked={isLocked}
               isClosed={deadline.closed}
               onAttemptSubmit={handleAttemptSubmit}
+            />
+            </>
+            )}
+
+            <DeclineModal
+              isOpen={declineModalOpen}
+              onClose={() => setDeclineModalOpen(false)}
+              onConfirm={handleDecline}
+              track={activeTrack}
+              groupName={groupName}
             />
 
             <ConfirmSubmitModal

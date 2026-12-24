@@ -11,6 +11,7 @@ export const ERRORS = {
   bad_type: 'ไม่รองรับไฟล์ประเภทนี้',
   incomplete: 'ยังกรอกข้อมูลไม่ครบ',
   locked: 'ลงทะเบียนแล้ว แก้ไขไม่ได้',
+  declined: 'แจ้งไม่ประสงค์เข้าร่วมแล้ว แก้ไขไม่ได้',
   rate_limited: 'ลองใหม่อีกครั้งในภายหลัง',
   drive_unavailable: 'ยังไม่ได้เชื่อมต่อ Google Drive',
   server_error: 'เกิดข้อผิดพลาด กรุณาลองใหม่'

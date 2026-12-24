@@ -185,7 +185,7 @@ export const PortalProvider = ({ children }) => {
       showToast('ข้อมูลถูกแก้ไขจากที่อื่น ระบบโหลดข้อมูลล่าสุดให้แล้ว');
       return;
     }
-    if (err.code === 'locked' || err.code === 'work_closed') {
+    if (err.code === 'locked' || err.code === 'declined' || err.code === 'work_closed') {
       refreshEntry(key);
       setSaveState('idle');
     }
@@ -235,6 +235,7 @@ export const PortalProvider = ({ children }) => {
   useEffect(() => {
     if (!user || user.role !== 'coordinator') return;
     Object.entries(submissions).forEach(([key, sub]) => {
+      if (sub.status === 'declined') return;
       if (sub.status === 'submitted' && !canEditWorkAfterSubmit(getTrack(key), sub.status, workInfo)) return;
       autosaver.schedule(key, entryData(sub));
     });
@@ -475,8 +476,22 @@ export const PortalProvider = ({ children }) => {
       if (err instanceof ApiError && err.code === 'incomplete') {
         return { success: false, error: err.message, failed: err.extra.failed || [] };
       }
-      if (err instanceof ApiError && err.code === 'locked') refreshEntry(trackId);
+      if (err instanceof ApiError && ['locked', 'declined'].includes(err.code)) refreshEntry(trackId);
       return { success: false, error: err.message || 'ลงทะเบียนไม่สำเร็จ กรุณาลองใหม่', failed: [] };
+    }
+  };
+
+  // Say the university will not enter this competition. Only an admin can take it back.
+  // Typed data is saved first and kept by the server.
+  const declineTrack = async (trackId) => {
+    try {
+      await autosaver.flush(trackId);
+      const { entry } = await api.post(`/submissions/${trackId}/decline`);
+      replaceEntry(trackId, entry);
+      return { success: true };
+    } catch (err) {
+      if (err instanceof ApiError && ['locked', 'declined'].includes(err.code)) refreshEntry(trackId);
+      return { success: false, error: err.message || 'บันทึกไม่สำเร็จ กรุณาลองใหม่' };
     }
   };
 
@@ -513,6 +528,7 @@ export const PortalProvider = ({ children }) => {
         applyVideoRemoval,
         saveDraft,
         confirmSubmit,
+        declineTrack,
         toast,
         toastUndo,
         toastActionLabel,

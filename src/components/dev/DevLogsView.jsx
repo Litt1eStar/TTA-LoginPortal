@@ -25,6 +25,7 @@ const ACTION_FILTERS = [
   { id: '', label: 'ทุกการกระทำ' },
   { id: 'submission.save_draft', label: 'บันทึกฉบับร่าง (save_draft)' },
   { id: 'submission.submit', label: 'ยืนยันส่งผลงาน (submit)' },
+  { id: 'submission.decline', label: 'แจ้งไม่เข้าร่วมการแข่งขัน (decline)' },
   { id: 'submission.', label: 'การส่ง/บันทึกผลงานทั้งหมด' },
   { id: 'file.', label: 'อัปโหลด / ลบไฟล์แนบทั้งหมด' },
   { id: 'video.', label: 'อัปโหลด / ยืนยัน / ลบวิดีโอ' },

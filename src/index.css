@@ -870,6 +870,7 @@ a:hover {
 .seg-submitted { background: var(--blue); }
 .seg-draft { background: var(--yellow); }
 .seg-not_started { background: #E3E4EA; }
+.seg-declined { background: #8A8D9C; }
 
 .legend {
   display: flex;

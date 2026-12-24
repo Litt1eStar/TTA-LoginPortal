@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle, PencilSimpleLine, WarningCircle } from '@phosphor-icons/react';
+import { CheckCircle, PencilSimpleLine, WarningCircle, Prohibit } from '@phosphor-icons/react';
 import { statusMeta } from '../../utils/formatters';
 
 // Same colours as the History table badges
@@ -21,7 +21,7 @@ export const StatusChip = ({ status }) => {
 export const isIncompleteDraft = (status, summary) =>
   status === 'draft' && !!summary && (!summary.ready || summary.missingPhotoCount > 0);
 
-const CELL_LABEL = { submitted: 'ส่งแล้ว', draft: 'ฉบับร่าง', not_started: 'ยังไม่เริ่ม' };
+const CELL_LABEL = { submitted: 'ส่งแล้ว', draft: 'ฉบับร่าง', not_started: 'ยังไม่เริ่ม', declined: 'ไม่เข้าร่วม' };
 
 // One cell of the admin ledger: status by fill, a problem by icon, the number is people in the entry
 export const StatusCell = ({ status, summary, onClick, title, dim = false }) => {
@@ -45,7 +45,9 @@ ${problem}` : title}
       {st === 'submitted' && <CheckCircle size={14} weight="fill" aria-hidden="true" />}
       {st === 'draft' && !warn && <PencilSimpleLine size={14} weight="bold" aria-hidden="true" />}
       {warn && <WarningCircle size={14} weight="fill" aria-hidden="true" />}
-      <span>{st === 'not_started' ? '–' : count}</span>
+      {st === 'declined'
+        ? <Prohibit size={16} weight="bold" aria-hidden="true" />
+        : <span>{st === 'not_started' ? '–' : count}</span>}
     </button>
   );
 };

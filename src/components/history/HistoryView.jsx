@@ -74,7 +74,7 @@ export const HistoryView = () => {
                 </span>
               )}
             </div>
-            <button type="button" className={`btn ${r.isSubmitted ? '' : 'btn-soft-orange'}`} onClick={() => open(r)}>
+            <button type="button" className={`btn ${r.isResolved ? '' : 'btn-soft-orange'}`} onClick={() => open(r)}>
               <span>{r.action}</span>
               <ArrowRight size={14} weight="bold" />
             </button>
@@ -104,7 +104,7 @@ export const HistoryView = () => {
             </thead>
             <tbody>
               {rows.map((r) => {
-                const { meta, isSubmitted, summary, timestamp, filesCount, linksCount } = r;
+                const { meta, isResolved, summary, timestamp, filesCount, linksCount } = r;
                 return (
                   <tr
                     key={r.key}
@@ -201,9 +201,9 @@ export const HistoryView = () => {
                       <button
                         onClick={() => open(r)}
                         style={{
-                          background: isSubmitted ? '#FAFAFC' : '#FFF1EB',
-                          border: isSubmitted ? '1px solid #ECECF1' : '1px solid rgba(255, 95, 28, 0.25)',
-                          color: isSubmitted ? '#4A4E5E' : '#C2410C',
+                          background: isResolved ? '#FAFAFC' : '#FFF1EB',
+                          border: isResolved ? '1px solid #ECECF1' : '1px solid rgba(255, 95, 28, 0.25)',
+                          color: isResolved ? '#4A4E5E' : '#C2410C',
                           padding: '7px 14px',
                           borderRadius: '10px',
                           fontSize: '14px',

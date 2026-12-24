@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   DownloadSimple, FileZip, ArrowsClockwise, UsersThree, Certificate, MagnifyingGlass,
-  Table, ListBullets, CaretLeft, CaretRight, WarningCircle, X, CheckCircle, PencilSimpleLine
+  Table, ListBullets, CaretLeft, CaretRight, WarningCircle, X, CheckCircle, PencilSimpleLine, Prohibit
 } from '@phosphor-icons/react';
 import { api } from '../../api';
 import { usePortal } from '../../context/PortalContext';
@@ -29,12 +29,13 @@ const CELL_FILTERS = [
   { id: 'submitted', label: 'ส่งแล้ว' },
   { id: 'draft', label: 'ฉบับร่าง' },
   { id: 'incomplete', label: 'ฉบับร่างที่ยังขาดข้อมูล' },
-  { id: 'not_started', label: 'ยังไม่เริ่ม' }
+  { id: 'not_started', label: 'ยังไม่เริ่ม' },
+  { id: 'declined', label: 'ไม่เข้าร่วม' }
 ];
 
 const ROW_FILTERS = [
   { id: 'all', label: 'ทุกมหาวิทยาลัย' },
-  { id: 'incomplete', label: 'ยังส่งไม่ครบ' },
+  { id: 'incomplete', label: 'ยังมีรายการค้าง' },
   { id: 'none', label: 'ยังไม่ส่งเลย' }
 ];
 
@@ -155,6 +156,8 @@ export const AdminView = () => {
   const warnOf = useCallback((uid, key) => isIncompleteDraft(statusOf(uid, key), summaryOf(uid, key)), [statusOf, summaryOf]);
   const submittedCount = useCallback((uid) => COLUMNS.filter(c => statusOf(uid, c.key) === 'submitted').length, [statusOf]);
 
+  const declinedCount = useCallback((uid) => COLUMNS.filter(c => statusOf(uid, c.key) === 'declined').length, [statusOf]);
+
   const universities = useMemo(() => overview?.universities || [], [overview]);
   const allMembers = useMemo(() => overview?.members || [], [overview]);
 
@@ -191,11 +194,12 @@ export const AdminView = () => {
   const visibleUniversities = useMemo(() => universities.filter(u => {
     if (f.uni !== 'all' && String(u.id) !== f.uni) return false;
     const done = submittedCount(u.id);
-    if (f.rows === 'incomplete' && done >= COLUMNS.length) return false;
+    // A declined entry is answered, so it does not count as still waiting
+    if (f.rows === 'incomplete' && done + declinedCount(u.id) >= COLUMNS.length) return false;
     if (f.rows === 'none' && done > 0) return false;
     if (f.cell !== 'all' && !visibleColumns.some(c => cellMatches(u.id, c.key))) return false;
     return true;
-  }), [universities, f.uni, f.rows, f.cell, visibleColumns, cellMatches, submittedCount]);
+  }), [universities, f.uni, f.rows, f.cell, visibleColumns, cellMatches, submittedCount, declinedCount]);
 
   // Prev / Next in EntryDetailModal walk only the cells on screen
   const navCells = useMemo(() => {
@@ -369,6 +373,7 @@ export const AdminView = () => {
               <span className="adm-legend"><CheckCircle size={14} weight="fill" color="var(--color-done)" /> ส่งแล้ว</span>
               <span className="adm-legend"><PencilSimpleLine size={14} weight="bold" color="var(--color-draft)" /> ฉบับร่าง</span>
               <span className="adm-legend"><WarningCircle size={14} weight="fill" color="var(--color-error)" /> ร่างที่ขาดข้อมูล</span>
+              <span className="adm-legend"><Prohibit size={14} weight="bold" /> ไม่เข้าร่วม</span>
               <span>ตัวเลข คือ จำนวนคน</span>
             </div>
           )}
@@ -514,6 +519,7 @@ export const AdminView = () => {
                     )}
                     {visibleUniversities.map(u => {
                       const done = submittedCount(u.id);
+                      const declined = declinedCount(u.id);
                       return (
                         <tr key={u.id}>
                           <th scope="row" className="adm-rowhead">
@@ -534,6 +540,7 @@ export const AdminView = () => {
                           <td className="adm-total">
                             <span className="num adm-strong">{done}/{COLUMNS.length}</span>
                             <span className="adm-meter" aria-hidden="true"><span style={{ transform: `scaleX(${done / COLUMNS.length})` }} /></span>
+                            {declined > 0 && <span className="adm-sub">ไม่เข้าร่วม {declined}</span>}
                           </td>
                         </tr>
                       );

@@ -118,7 +118,8 @@ export const EntryDetailModal = ({ university, column, onClose, onUnlocked, onPr
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
                 <StatusChip status={entry.status} />
                 {entry.submittedAt && <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)' }}>ส่งเมื่อ {fmtDateTime(entry.submittedAt)}</span>}
-                {!entry.submittedAt && entry.draftAt && <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)' }}>บันทึกร่างล่าสุด {fmtDateTime(entry.draftAt)}</span>}
+                {entry.declinedAt && <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)' }}>แจ้งไม่เข้าร่วมเมื่อ {fmtDateTime(entry.declinedAt)}</span>}
+                {!entry.submittedAt && !entry.declinedAt && entry.draftAt && <span style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)' }}>บันทึกร่างล่าสุด {fmtDateTime(entry.draftAt)}</span>}
                 {entry.hash && <code style={{ background: 'var(--color-done-bg)', color: 'var(--color-done)', padding: '3px 8px', borderRadius: '8px', fontWeight: 700 }}>#{entry.hash}</code>}
               </div>
 
@@ -235,7 +236,7 @@ export const EntryDetailModal = ({ university, column, onClose, onUnlocked, onPr
           </div>
           <div style={{ display: 'flex', gap: '10px' }}>
             <button type="button" className="btn" onClick={onClose} disabled={busy}>ปิด</button>
-            {entry?.status === 'submitted' && (
+            {(entry?.status === 'submitted' || entry?.status === 'declined') && (
               <button type="button" className="btn btn-danger" onClick={() => setConfirming(true)} disabled={busy}>
                 <LockSimpleOpen size={18} /> ปลดล็อกให้แก้ไข
               </button>
@@ -277,10 +278,13 @@ export const EntryDetailModal = ({ university, column, onClose, onUnlocked, onPr
           <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby="unlock-title" style={{ width: 'min(100%, 440px)' }}>
             <div className="modal-header"><div id="unlock-title" className="modal-title">ยืนยันการปลดล็อก</div></div>
             <div className="modal-body">
-              <p>
+              {entry?.status === 'declined' ? <p>
+                <strong>{university.name}</strong> จะกลับมาลงทะเบียน <strong>{column.title}{column.sub ? ` · ${column.sub}` : ''}</strong> ได้อีกครั้ง
+                และสถานะ “ไม่เข้าร่วม” จะถูกยกเลิก
+              </p> : <p>
                 ผลงาน <strong>{column.title}{column.sub ? ` · ${column.sub}` : ''}</strong> ของ <strong>{university.name}</strong> จะกลับเป็น
                 “ฉบับร่าง” รหัสอ้างอิงเดิมจะถูกยกเลิก และผู้ประสานงานต้องกดส่งใหม่อีกครั้ง
-              </p>
+              </p>}
             </div>
             <div className="modal-footer">
               <button type="button" className="btn" onClick={() => setConfirming(false)} disabled={busy} autoFocus>ยกเลิก</button>

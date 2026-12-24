@@ -28,10 +28,14 @@ export const getOverviewItems = (submissions) =>
     }))
   );
 
-// Combine several statuses: submitted when all are, draft when any work has started
+// Nothing left for the university to do: registered, or said it will not enter
+export const isResolved = (status) => status === 'submitted' || status === 'declined';
+
+// Combine several statuses: declined / submitted when every part is resolved, draft when any work has started
 const combine = (statuses) => {
   if (!statuses.length) return 'not_started';
-  if (statuses.every(s => s === 'submitted')) return 'submitted';
+  if (statuses.every(s => s === 'declined')) return 'declined';
+  if (statuses.every(isResolved)) return 'submitted';
   if (statuses.some(s => s !== 'not_started')) return 'draft';
   return 'not_started';
 };
