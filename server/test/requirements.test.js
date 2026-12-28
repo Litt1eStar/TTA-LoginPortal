@@ -57,22 +57,20 @@ describe('per-track role validation', () => {
     expect(team('theory.g0', [adv, stu('s1', 'ผู้สอนหลัก'), stu('s2', 'ผู้ช่วยสอน')]).ok).toBe(true);
   });
 
-  it('dance allows up to 14 (10 performers + 4 backstage/light/sound) and rejects over-cap or unknown roles', () => {
-    const valid = [
+  it('dance allows up to 16 (10 performers + 4 backstage + 1 light + 1 sound) and rejects over-cap or unknown roles', () => {
+    const many = (n, id, role) => Array.from({ length: n }, (_, i) => stu(`${id}${i}`, role));
+    const full = [
       adv,
-      ...Array.from({ length: 10 }, (_, i) => stu(`d${i}`, 'นักแสดง')),
-      stu('b1', 'Backstage'),
-      stu('b2', 'Backstage'),
+      ...many(10, 'd', 'นักแสดง'),
+      ...many(4, 'b', 'Backstage'),
       stu('f1', 'ผู้ควบคุมไฟ'),
       stu('s1', 'ผู้ควบคุมเสียง')
     ];
-    expect(team('dance', valid).ok).toBe(true);
-    expect(team('dance', [
-      adv,
-      ...Array.from({ length: 4 }, (_, i) => stu(`b${i}`, 'Backstage')),
-      stu('f1', 'ผู้ควบคุมไฟ')
-    ]).ok).toBe(false);
-    expect(team('dance', [adv, stu('f1', 'ผู้ควบคุมไฟ'), stu('f2', 'ผู้ควบคุมไฟ')]).ok).toBe(false);
+    expect(team('dance', full).ok).toBe(true);
+    expect(team('dance', [adv, ...many(11, 'd', 'นักแสดง')]).ok).toBe(false);
+    expect(team('dance', [adv, ...many(5, 'b', 'Backstage')]).ok).toBe(false);
+    expect(team('dance', [adv, ...many(2, 'f', 'ผู้ควบคุมไฟ')]).ok).toBe(false);
+    expect(team('dance', [adv, ...many(2, 's', 'ผู้ควบคุมเสียง')]).ok).toBe(false);
     expect(team('dance', [adv, stu('x', 'ตัวปลอม')]).ok).toBe(false);
   });
 

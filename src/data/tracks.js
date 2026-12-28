@@ -69,7 +69,7 @@ export const TRACKS = [
   {
     id: 'dance', th: 'แดนเซอร์จินตลีลา', full: 'แดนเซอร์จินตลีลา', category: CULTURE_CATEGORY, en: 'Creative Movement Dance', icon: 'PersonSimpleRun', image: '/assets/mascots/culture.webp',
     deadline: FINAL_DEADLINE, docDeadlineLabel: 'รายงานตัวพร้อมนักแสดงและอุปกรณ์ในวันแข่งขัน',
-    maxCompetitors: 14, advisorCount: 1, backstageCap: 4, needsWorkInfo: false,
+    maxCompetitors: 16, advisorCount: 1, needsWorkInfo: false,
     roles: [
       { name: 'นักแสดง', max: 10 },
       { name: 'Backstage', max: 4, group: 'backstage' },
