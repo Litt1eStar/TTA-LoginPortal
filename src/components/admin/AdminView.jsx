@@ -493,7 +493,8 @@ export const AdminView = () => {
           <div key={viewSwap.displayedKey} className={viewSwap.className} style={{ ...viewSwap.style, '--swap-in-ms': '220ms' }}>
             {viewSwap.displayed === 'matrix' && (
               <div className="adm-scroll">
-                <table className="adm-table adm-ledger">
+                {/* Width follows the columns shown, so a category filter still fits the screen */}
+                <table className="adm-table adm-ledger" style={{ minWidth: 356 + visibleColumns.length * 88 }}>
                   <thead>
                     <tr>
                       <th scope="col" className="adm-rowhead">มหาวิทยาลัย</th>

@@ -164,17 +164,16 @@ button.adm-pulse-item:active { background: var(--color-none-bg); }
 .adm-strong { font-weight: 700; }
 
 /* The ledger: universities by 18 entries */
-.adm-ledger { min-width: 1960px; }
 .adm-ledger thead th.adm-col { text-align: center; white-space: nowrap; line-height: 1.35; min-width: 88px; }
-.adm-ledger .adm-rowhead { position: sticky; left: 0; z-index: var(--z-raised); background: var(--color-paper-2); min-width: 260px; max-width: 300px; box-shadow: inset -1px 0 0 var(--color-rule); }
+.adm-ledger .adm-rowhead { position: sticky; left: 0; z-index: var(--z-raised); background: var(--color-paper-2); width: 380px; min-width: 260px; box-shadow: inset -1px 0 0 var(--color-rule); }
 .adm-ledger td.adm-cellwrap { padding: var(--space-2xs) var(--space-3xs); text-align: center; }
 .adm-ledger tfoot th, .adm-ledger tfoot td { background: var(--color-paper-3); font-size: var(--text-xs); font-weight: 700; text-align: center; border-bottom: 0; border-top: var(--rule-hair) solid var(--color-rule); }
 .adm-ledger tfoot .adm-rowhead { background: var(--color-paper-3); text-align: left; }
-.adm-total { white-space: nowrap; text-align: right; min-width: 96px; }
+.adm-total { white-space: nowrap; text-align: right; width: 96px; min-width: 96px; }
 .adm-total .adm-meter { width: 72px; margin-left: auto; }
 
 .adm-cell {
-  position: relative; width: 100%; min-width: 58px; height: 34px;
+  position: relative; width: 100%; min-width: 58px; max-width: 220px; height: 34px;
   display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2xs);
   border-radius: var(--radius-cell); border: var(--rule-hair) solid transparent;
   font-size: var(--text-xs); font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer;
