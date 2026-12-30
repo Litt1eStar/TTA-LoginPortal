@@ -1,4 +1,4 @@
-export const FINAL_DEADLINE = '2026-12-30T23:59:00+07:00';
+export const FINAL_DEADLINE = '2027-01-08T23:59:00+07:00';
 // Work info (project name, link, video) has its own, later deadline: see utils/workInfo.js
 export const WORK_DEADLINE = '2027-01-13T18:00:00+07:00';
 
